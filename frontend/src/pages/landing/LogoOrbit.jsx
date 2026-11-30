@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { motion } from "motion/react";
 
 const EASE_OUT = [0.16, 1, 0.3, 1];
@@ -10,23 +9,20 @@ const INNER_RADIUS = 15;
 
 function nodePosition(index, total) {
   const angle = (-90 + (360 / total) * index) * (Math.PI / 180);
-  const x = CENTER + RADIUS * Math.cos(angle);
-  const y = CENTER + RADIUS * Math.sin(angle);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   // Labels sit outside the circle: above/below for the top and bottom nodes, to the side for the rest.
   let side = cos < 0 ? "left" : "right";
   if (Math.abs(cos) < 0.2) side = sin < 0 ? "top" : "bottom";
-  return { x, y, side };
+  return { x: CENTER + RADIUS * cos, y: CENTER + RADIUS * sin, side };
 }
 
 /**
- * An animated "orbit" of the system's modules around the college logo.
- * Decorative but readable: the modules are a real list, so screen readers announce them.
+ * The college logo with items orbiting around it. Each item is a button:
+ * hovering, focusing or clicking it calls onSelect, and the selected one is highlighted.
  */
-export function ModulesOrbit({ modules, logoAlt }) {
-  const [active, setActive] = useState(null);
-  const nodes = modules.map((label, index) => ({ label, ...nodePosition(index, modules.length) }));
+export function LogoOrbit({ items, activeIndex, onSelect, logoAlt, label }) {
+  const nodes = items.map((item, index) => ({ item, ...nodePosition(index, items.length) }));
 
   return (
     <div className="landing-orbit">
@@ -36,8 +32,8 @@ export function ModulesOrbit({ modules, logoAlt }) {
           <circle className="landing-orbit-ring landing-orbit-ring--mid" cx={CENTER} cy={CENTER} r={RADIUS * 0.62} />
           {nodes.map((node, index) => (
             <motion.line
-              key={node.label}
-              className={`landing-orbit-spoke${active === index ? " is-active" : ""}`}
+              key={node.item.title}
+              className={`landing-orbit-spoke${activeIndex === index ? " is-active" : ""}`}
               x1={CENTER}
               y1={CENTER}
               x2={node.x}
@@ -45,7 +41,7 @@ export function ModulesOrbit({ modules, logoAlt }) {
               initial={{ pathLength: 0, opacity: 0 }}
               whileInView={{ pathLength: 1, opacity: 1 }}
               viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.8, delay: 0.2 + index * 0.05, ease: EASE_OUT }}
+              transition={{ duration: 0.8, delay: 0.2 + index * 0.08, ease: EASE_OUT }}
             />
           ))}
           <g className="landing-orbit-satellites">
@@ -72,25 +68,33 @@ export function ModulesOrbit({ modules, logoAlt }) {
 
         <motion.ul
           className="landing-orbit-nodes"
+          aria-label={label}
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.3 }}
-          variants={{ hidden: {}, visible: { transition: { delayChildren: 0.4, staggerChildren: 0.06 } } }}
+          variants={{ hidden: {}, visible: { transition: { delayChildren: 0.4, staggerChildren: 0.08 } } }}
         >
           {nodes.map((node, index) => (
             <motion.li
-              key={node.label}
-              className={`landing-orbit-node landing-orbit-node--${node.side}${active === index ? " is-active" : ""}`}
+              key={node.item.title}
+              className={`landing-orbit-node landing-orbit-node--${node.side}${activeIndex === index ? " is-active" : ""}`}
               style={{ left: `${node.x}%`, top: `${node.y}%` }}
               variants={{
                 hidden: { opacity: 0, scale: 0.4 },
                 visible: { opacity: 1, scale: 1, transition: { type: "spring", stiffness: 320, damping: 18 } },
               }}
-              onMouseEnter={() => setActive(index)}
-              onMouseLeave={() => setActive(null)}
             >
-              <span className="landing-orbit-dot" aria-hidden="true" />
-              <span className="landing-orbit-label">{node.label}</span>
+              <button
+                type="button"
+                className="landing-orbit-button"
+                aria-pressed={activeIndex === index}
+                onMouseEnter={() => onSelect(index)}
+                onFocus={() => onSelect(index)}
+                onClick={() => onSelect(index)}
+              >
+                <span className="landing-orbit-dot" aria-hidden="true" />
+                <span className="landing-orbit-label">{node.item.title}</span>
+              </button>
             </motion.li>
           ))}
         </motion.ul>

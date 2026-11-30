@@ -1,15 +1,16 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MotionConfig, motion, useScroll, useSpring } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 import {
   ArrowRight,
   BarChart3,
   Bell,
+  BookOpen,
+  Calculator,
   CheckCircle2,
   Clock,
   Eye,
   FileCheck2,
-  FileText,
   Hash,
   History,
   Leaf,
@@ -17,15 +18,18 @@ import {
   MapPin,
   MessagesSquare,
   Phone,
+  Settings,
   Search,
   Send,
   ShieldCheck,
   Stamp,
+  GraduationCap,
   UserPlus,
+  UsersRound,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../../components/ui/LanguageSwitcher";
-import { ModulesOrbit } from "./ModulesOrbit";
+import { LogoOrbit } from "./LogoOrbit";
 
 // three.js is large, so the 3D background loads separately and only on this page.
 // It is decoration only: if it fails to load, the hero simply shows without it.
@@ -69,29 +73,6 @@ const copyByLanguage = {
       stamp: "ЭЦП менен бекитилди",
       steps: ["Арыз жөнөтүлдү", "Директордо", "Кол коюлду"],
     },
-    orbitEyebrow: "Системанын бөлүмдөрү",
-    orbitTitle: "Документ иштеринин баары — бир системада",
-    orbitText:
-      "EduFlow TRK арыздарды, документтерди, кол коюуларды жана кабарларды бир жерге бириктирет. Бөлүмдөр бири-бири менен байланышкан: арыз бекитилгенде номер ыйгарылат, PDF түзүлөт жана автору билдирме алат.",
-    orbitStats: [
-      { value: "12", label: "бөлүм бир системада" },
-      { value: "6", label: "колдонуучу ролу" },
-      { value: "24/7", label: "онлайн, телефондон да" },
-    ],
-    orbitModules: [
-      "Арыздар",
-      "Документтер",
-      "ЭЦП",
-      "Расмий PDF",
-      "Номерлөө",
-      "QR-текшерүү",
-      "Архив",
-      "Кабарлар",
-      "Билдирмелер",
-      "Отчёттор",
-      "Журнал",
-      "Ролдор",
-    ],
     logoAlt: "Таш-Көмүр аймактык колледжинин логотиби",
     whyTitle: "Эмне үчүн керек",
     whySubtitle: "Кагаз менен иштөөдөгү күнүмдүк көйгөйлөрдү чечет.",
@@ -123,13 +104,14 @@ const copyByLanguage = {
     ],
     rolesTitle: "Ким эмне кылат",
     rolesSubtitle: "Ар бир колдонуучу өз ролуна жараша керектүү бөлүмдөрдү гана көрөт.",
+    rolesHint: "Ролду тандаңыз",
     roles: [
-      { title: "Окутуучу", text: "Арыз жазат, документ жүктөйт, абалын көзөмөлдөйт, кабар жазышат." },
-      { title: "Директор", text: "Арыздарды жана документтерди бекитет, ЭЦП коёт, тапшырма берет." },
-      { title: "Окуу бөлүмү", text: "Окуу процессине тиешелүү документтер жана отчёттор менен иштейт." },
-      { title: "Кадрлар бөлүмү", text: "Кызматкерлердин тизмесин жүргүзөт, кадрдык документтерди иштетет." },
-      { title: "Бухгалтерия", text: "Каржылык документтерди жана отчётторду карайт." },
-      { title: "Администратор", text: "Колдонуучуларды кошот жана ырастайт, фирмалык бланкты жаңыртат, журналды көрөт." },
+      { icon: GraduationCap, title: "Окутуучу", text: "Арыз жазат, документ жүктөйт, абалын көзөмөлдөйт, кабар жазышат." },
+      { icon: Stamp, title: "Директор", text: "Арыздарды жана документтерди бекитет, ЭЦП коёт, тапшырма берет." },
+      { icon: BookOpen, title: "Окуу бөлүмү", text: "Окуу процессине тиешелүү документтер жана отчёттор менен иштейт." },
+      { icon: UsersRound, title: "Кадрлар бөлүмү", text: "Кызматкерлердин тизмесин жүргүзөт, кадрдык документтерди иштетет." },
+      { icon: Calculator, title: "Бухгалтерия", text: "Каржылык документтерди жана отчётторду карайт." },
+      { icon: Settings, title: "Администратор", text: "Колдонуучуларды кошот жана ырастайт, фирмалык бланкты жаңыртат, журналды көрөт." },
     ],
     faqTitle: "Көп берилүүчү суроолор",
     faq: [
@@ -167,29 +149,6 @@ const copyByLanguage = {
       stamp: "Подписано ЭЦП",
       steps: ["Заявление отправлено", "У директора", "Подписано"],
     },
-    orbitEyebrow: "Разделы системы",
-    orbitTitle: "Вся работа с документами — в одной системе",
-    orbitText:
-      "EduFlow TRK объединяет заявления, документы, подписи и сообщения в одном месте. Разделы связаны между собой: при утверждении заявления присваивается номер, формируется PDF, а автор получает уведомление.",
-    orbitStats: [
-      { value: "12", label: "разделов в одной системе" },
-      { value: "6", label: "ролей пользователей" },
-      { value: "24/7", label: "онлайн, и с телефона" },
-    ],
-    orbitModules: [
-      "Заявления",
-      "Документы",
-      "ЭЦП",
-      "PDF на бланке",
-      "Нумерация",
-      "QR-проверка",
-      "Архив",
-      "Сообщения",
-      "Уведомления",
-      "Отчёты",
-      "Журнал",
-      "Роли",
-    ],
     logoAlt: "Логотип Таш-Кумырского регионального колледжа",
     whyTitle: "Зачем это нужно",
     whySubtitle: "Система решает повседневные проблемы бумажного документооборота.",
@@ -221,13 +180,14 @@ const copyByLanguage = {
     ],
     rolesTitle: "Кто что делает",
     rolesSubtitle: "Каждый пользователь видит только нужные ему разделы в зависимости от роли.",
+    rolesHint: "Выберите роль",
     roles: [
-      { title: "Преподаватель", text: "Подаёт заявления, загружает документы, следит за статусом, переписывается." },
-      { title: "Директор", text: "Утверждает заявления и документы, ставит ЭЦП, даёт поручения." },
-      { title: "Учебная часть", text: "Работает с документами и отчётами по учебному процессу." },
-      { title: "Отдел кадров", text: "Ведёт список сотрудников, обрабатывает кадровые документы." },
-      { title: "Бухгалтерия", text: "Работает с финансовыми документами и отчётами." },
-      { title: "Администратор", text: "Добавляет и подтверждает пользователей, обновляет фирменный бланк, просматривает журнал." },
+      { icon: GraduationCap, title: "Преподаватель", text: "Подаёт заявления, загружает документы, следит за статусом, переписывается." },
+      { icon: Stamp, title: "Директор", text: "Утверждает заявления и документы, ставит ЭЦП, даёт поручения." },
+      { icon: BookOpen, title: "Учебная часть", text: "Работает с документами и отчётами по учебному процессу." },
+      { icon: UsersRound, title: "Отдел кадров", text: "Ведёт список сотрудников, обрабатывает кадровые документы." },
+      { icon: Calculator, title: "Бухгалтерия", text: "Работает с финансовыми документами и отчётами." },
+      { icon: Settings, title: "Администратор", text: "Добавляет и подтверждает пользователей, обновляет фирменный бланк, просматривает журнал." },
     ],
     faqTitle: "Частые вопросы",
     faq: [
@@ -371,6 +331,66 @@ function CardGrid({ items, className }) {
   );
 }
 
+const ROLE_ROTATE_MS = 4500;
+
+function RolesOrbit({ copy }) {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const roles = copy.roles;
+  const role = roles[active] || roles[0];
+  const RoleIcon = role.icon;
+
+  // Walk through the roles on its own until the visitor picks one.
+  useEffect(() => {
+    if (paused || reduceMotion) return undefined;
+    const timer = setInterval(() => setActive((index) => (index + 1) % roles.length), ROLE_ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [paused, reduceMotion, roles.length]);
+
+  const select = (index) => {
+    setPaused(true);
+    setActive(index);
+  };
+
+  return (
+    <div className="landing-roles-orbit">
+      <LogoOrbit items={roles} activeIndex={active} onSelect={select} logoAlt={copy.logoAlt} label={copy.rolesTitle} />
+      <div className="landing-role-detail" aria-live="polite">
+        <span className="landing-eyebrow">{copy.rolesHint}</span>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.article
+            key={role.title}
+            className="landing-role-card"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.3, ease: EASE_OUT }}
+          >
+            <span className="landing-card-icon">
+              <RoleIcon size={22} />
+            </span>
+            <h3>{role.title}</h3>
+            <p>{role.text}</p>
+          </motion.article>
+        </AnimatePresence>
+        <div className="landing-role-dots">
+          {roles.map((item, index) => (
+            <button
+              key={item.title}
+              type="button"
+              className={index === active ? "is-active" : ""}
+              aria-label={item.title}
+              aria-pressed={index === active}
+              onClick={() => select(index)}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
@@ -441,27 +461,6 @@ export function LandingPage() {
             </div>
           </section>
 
-          <section id="modules" className="landing-section landing-orbit-section">
-            <div className="landing-container landing-orbit-inner">
-              <motion.div className="landing-orbit-copy" {...inView} variants={stagger(0, 0.1)}>
-                <motion.span className="landing-eyebrow" variants={fadeUp}>
-                  {copy.orbitEyebrow}
-                </motion.span>
-                <motion.h2 variants={fadeUp}>{copy.orbitTitle}</motion.h2>
-                <motion.p variants={fadeUp}>{copy.orbitText}</motion.p>
-                <motion.dl className="landing-orbit-stats" variants={stagger(0, 0.08)}>
-                  {copy.orbitStats.map(({ value, label }) => (
-                    <motion.div key={label} variants={fadeUp} whileHover={cardHover}>
-                      <dt>{value}</dt>
-                      <dd>{label}</dd>
-                    </motion.div>
-                  ))}
-                </motion.dl>
-              </motion.div>
-              <ModulesOrbit modules={copy.orbitModules} logoAlt={copy.logoAlt} />
-            </div>
-          </section>
-
           <section id="why" className="landing-section">
             <div className="landing-container">
               <SectionHead title={copy.whyTitle} subtitle={copy.whySubtitle} />
@@ -508,20 +507,10 @@ export function LandingPage() {
             </div>
           </section>
 
-          <section id="roles" className="landing-section landing-section--muted">
+          <section id="roles" className="landing-section landing-orbit-section">
             <div className="landing-container">
               <SectionHead title={copy.rolesTitle} subtitle={copy.rolesSubtitle} />
-              <motion.div className="landing-grid landing-grid--3" {...inView} variants={stagger(0, 0.07)}>
-                {copy.roles.map(({ title, text }) => (
-                  <motion.article className="landing-role" key={title} variants={fadeUp} whileHover={cardHover}>
-                    <FileText size={18} />
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{text}</p>
-                    </div>
-                  </motion.article>
-                ))}
-              </motion.div>
+              <RolesOrbit copy={copy} />
             </div>
           </section>
 

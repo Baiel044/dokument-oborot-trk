@@ -4650,7 +4650,7 @@ input[type="radio"] {
 
 .landing-card h3,
 .landing-steps h3,
-.landing-role h3 {
+.landing-role-card h3 {
   margin: 0;
   font-size: var(--font-size-lg);
   font-weight: 700;
@@ -4658,7 +4658,7 @@ input[type="radio"] {
 
 .landing-card p,
 .landing-steps p,
-.landing-role p {
+.landing-role-card p {
   margin: 0;
   color: var(--color-text-secondary);
   line-height: 1.55;
@@ -4704,25 +4704,64 @@ input[type="radio"] {
   font-weight: 800;
 }
 
-.landing-role {
-  display: flex;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+.landing-roles-orbit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: var(--space-8);
 }
 
-.landing-role > svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--color-primary-600);
-}
-
-.landing-role > div {
+.landing-role-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-4);
+}
+
+.landing-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 200px;
+  padding: var(--space-7);
+  border-radius: var(--radius-xl);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+}
+
+.landing-role-card h3 {
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+}
+
+.landing-role-card p {
+  font-size: var(--font-size-lg);
+}
+
+.landing-role-dots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.landing-role-dots button {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.landing-role-dots button.is-active {
+  width: 28px;
+  background: var(--color-primary-500);
+}
+
+.landing-role-dots button:focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 .landing-faq-wrap {
@@ -4981,19 +5020,7 @@ input[type="radio"] {
   mask-image: radial-gradient(circle at 70% 50%, #000 20%, transparent 75%);
 }
 
-.landing-orbit-inner {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  align-items: center;
-  gap: var(--space-8);
-}
 
-.landing-orbit-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
 
 .landing-eyebrow {
   font-size: var(--font-size-xs);
@@ -5003,48 +5030,11 @@ input[type="radio"] {
   color: var(--color-primary-500);
 }
 
-.landing-orbit-copy h2 {
-  margin: 0;
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
 
-.landing-orbit-copy > p {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
 
-.landing-orbit-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-2) 0 0;
-}
 
-.landing-orbit-stats > div {
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-xs);
-}
 
-.landing-orbit-stats dt {
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--color-text-primary);
-}
 
-.landing-orbit-stats dd {
-  margin: 4px 0 0;
-  font-size: var(--font-size-sm);
-  line-height: 1.35;
-  color: var(--color-text-secondary);
-}
 
 /* The labels hang outside the circle, so the stage leaves room for them on the sides. */
 .landing-orbit {
@@ -5167,7 +5157,27 @@ input[type="radio"] {
   position: absolute;
   width: 0;
   height: 0;
-  cursor: default;
+}
+
+.landing-orbit-button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.landing-orbit-button:focus-visible {
+  outline: none;
+}
+
+.landing-orbit-button:focus-visible .landing-orbit-dot {
+  box-shadow: 0 0 0 4px var(--color-primary-200);
 }
 
 .landing-orbit-dot {
@@ -5188,7 +5198,7 @@ input[type="radio"] {
   top: 0;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: var(--font-size-md);
+  font-size: 15px;
   font-weight: 600;
   color: var(--color-text-primary);
   transition: color 0.2s ease;
@@ -5258,30 +5268,37 @@ input[type="radio"] {
 }
 
 @media (max-width: 1024px) {
-  .landing-orbit-inner {
+  .landing-roles-orbit {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
   }
 
-  .landing-orbit-copy {
-    max-width: 640px;
+  .landing-role-detail {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    align-items: center;
+    text-align: center;
+  }
+
+  .landing-role-card {
+    width: 100%;
+    align-items: center;
+    min-height: 180px;
   }
 }
 
 @media (max-width: 640px) {
-  .landing-orbit-copy h2 {
-    font-size: 26px;
-  }
-
-  .landing-orbit-stats dt {
-    font-size: 22px;
-  }
-
-  .landing-orbit-stats > div {
-    padding: var(--space-3);
-  }
-
   .landing-orbit {
-    padding: 24px 74px;
+    padding: 28px 88px;
+  }
+
+  .landing-role-card {
+    padding: var(--space-5);
+  }
+
+  .landing-role-card h3 {
+    font-size: var(--font-size-xl);
   }
 
   .landing-orbit-dot {
@@ -5293,11 +5310,7 @@ input[type="radio"] {
   }
 
   .landing-orbit-label {
-    font-size: 10.5px;
-    white-space: normal;
-    width: max-content;
-    max-width: 72px;
-    line-height: 1.2;
+    font-size: 11.5px;
   }
 
   .landing-orbit-node--right .landing-orbit-label {
@@ -5310,12 +5323,10 @@ input[type="radio"] {
 
   .landing-orbit-node--top .landing-orbit-label {
     bottom: 10px;
-    max-width: none;
   }
 
   .landing-orbit-node--bottom .landing-orbit-label {
     top: 10px;
-    max-width: none;
   }
 }
 
