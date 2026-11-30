@@ -4,6 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
+import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
 import { translateDocumentCategory } from "../../utils/localization";
 import { DocumentFolders } from "./DocumentFolders";
@@ -159,6 +161,7 @@ function DocumentActionIcon({ type }) {
 export function DocumentsPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const targetDocumentId = searchParams.get("document") || "";
   const openCategory = searchParams.get("category") || "";
@@ -347,7 +350,6 @@ export function DocumentsPage() {
   const [templateFile, setTemplateFile] = useState(null);
   const [templateMessage, setTemplateMessage] = useState("");
   const [error, setError] = useState("");
-  const [assignmentMessage, setAssignmentMessage] = useState("");
   const [assignmentForms, setAssignmentForms] = useState({});
   const [showUploadPanel, setShowUploadPanel] = useState(false);
   const [showTemplatePanel, setShowTemplatePanel] = useState(false);
@@ -437,6 +439,7 @@ export function DocumentsPage() {
       await api.post("/api/documents", payload);
       resetForm();
       setShowUploadPanel(false);
+      toast.success(t("toast.documentCreated"));
       loadPage();
     } catch (submitError) {
       setError(submitError.message);
@@ -459,6 +462,7 @@ export function DocumentsPage() {
       });
       resetForm();
       setShowUploadPanel(false);
+      toast.success(t("toast.documentCreated"));
       loadPage();
     } catch (submitError) {
       setError(submitError.message);
@@ -523,7 +527,6 @@ export function DocumentsPage() {
   async function assignDocument(documentId) {
     const assignmentForm = getAssignmentForm(documentId);
     setError("");
-    setAssignmentMessage("");
 
     try {
       await api.post(`/api/documents/${documentId}/assign`, assignmentForm);
@@ -535,7 +538,7 @@ export function DocumentsPage() {
           comment: "",
         },
       }));
-      setAssignmentMessage(labels.assignmentSuccess);
+      toast.success(labels.assignmentSuccess);
       loadPage();
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (submitError) {
@@ -545,11 +548,10 @@ export function DocumentsPage() {
 
   async function updateAssignmentStatus(documentId, assignmentId, status) {
     setError("");
-    setAssignmentMessage("");
 
     try {
       await api.put(`/api/documents/${documentId}/assignments/${assignmentId}/status`, { status });
-      setAssignmentMessage(labels.assignmentUpdated);
+      toast.success(labels.assignmentUpdated);
       loadPage();
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (submitError) {
@@ -629,7 +631,6 @@ export function DocumentsPage() {
 
     const document = deleteCandidate;
     setError("");
-    setAssignmentMessage("");
 
     try {
       await api.delete(`/api/documents/${document.id}`);
@@ -638,7 +639,7 @@ export function DocumentsPage() {
         closeDocumentDetails();
       }
       setDeleteCandidate(null);
-      setAssignmentMessage(labels.documentDeleted);
+      toast.success(labels.documentDeleted);
     } catch (submitError) {
       setError(submitError.message || labels.deleteError);
     }
@@ -760,7 +761,7 @@ export function DocumentsPage() {
     try {
       const data = await api.post(`/api/documents/${document.id}/generate-pdf`, {});
       replaceDocument(data.document);
-      setAssignmentMessage(labels.pdfReady);
+      toast.success(labels.pdfReady);
     } catch (submitError) {
       setPdfError(submitError.message || labels.pdfGenerateError);
     } finally {
@@ -970,7 +971,7 @@ export function DocumentsPage() {
         )}
 
         {documentsLoading ? (
-          <p className="documents-loading">Загрузка документов...</p>
+          <PageSkeleton variant="table" rows={6} label={t("common.loading")} />
         ) : showFolderGrid ? (
           <DocumentFolders
             folders={folders}
@@ -1185,7 +1186,6 @@ export function DocumentsPage() {
           <EmptyState title={t("documents.noDocuments")} text={t("documents.noDocumentsText")} />
         )}
 
-        {assignmentMessage ? <p className="form-success">{assignmentMessage}</p> : null}
         {pdfError ? <p className="form-error">{pdfError}</p> : null}
       </section>
 
