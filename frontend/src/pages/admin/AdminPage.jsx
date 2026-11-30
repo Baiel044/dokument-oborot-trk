@@ -26,6 +26,7 @@ function buildUserDraft(user) {
     username: user.username || "",
     password: "",
     position: user.position || "",
+    curatorGroup: user.curatorGroup || "",
     departmentId: user.departmentId || "general",
     roleCode: user.roleCode || "TEACHER",
     status: user.status || "pending",
@@ -67,6 +68,7 @@ export function AdminPage() {
           email: "Email",
           phone: "Телефон",
           position: "Должность",
+          curatorGroup: "Курируемая группа",
           department: "Подразделение",
           role: "Роль",
           status: "Статус",
@@ -112,6 +114,7 @@ export function AdminPage() {
           email: "Email",
           phone: "Телефон",
           position: "Кызматы",
+          curatorGroup: "Кураторлук тайпасы",
           department: "Бөлүм",
           role: "Ролу",
           status: "Абалы",
@@ -271,6 +274,7 @@ export function AdminPage() {
         username: draft.username,
         password: draft.password,
         position: draft.position,
+        curatorGroup: draft.curatorGroup,
         departmentId: draft.departmentId,
         roleCode: draft.roleCode,
         status: draft.status,
@@ -427,6 +431,16 @@ export function AdminPage() {
                       value={draft.position}
                       disabled={user.roleCode !== "ADMIN"}
                       onChange={(event) => updateDraft(item.id, "position", event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{labels.curatorGroup}</span>
+                    <input
+                      value={draft.curatorGroup}
+                      maxLength={60}
+                      placeholder="ИТУ-23"
+                      disabled={user.roleCode !== "ADMIN"}
+                      onChange={(event) => updateDraft(item.id, "curatorGroup", event.target.value)}
                     />
                   </label>
                   <label className="field">

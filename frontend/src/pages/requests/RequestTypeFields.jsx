@@ -7,7 +7,7 @@ export function emptyItem() {
   return { name: "", quantity: "", price: "" };
 }
 
-/** Extra fields of a request type: "period", "amount", "items", "trip". */
+/** Extra fields of a request type: "period", "amount", "items", "trip", "student". */
 export function getTypeFields(typeFields, type) {
   if (!typeFields) {
     return FALLBACK_FIELDS;
@@ -39,6 +39,20 @@ function itemsTotal(items) {
 /** Checks the type-specific fields the same way the server does. */
 export function validateTypeFields(fields, values, t) {
   const errors = {};
+  if (fields.includes("student")) {
+    if (!values.studentGroup.trim()) {
+      errors.studentGroup = t("requests.studentGroupRequired");
+    }
+    if (!values.studentName.trim()) {
+      errors.studentName = t("requests.studentNameRequired");
+    }
+    if (!values.studentReason.trim()) {
+      errors.studentReason = t("requests.studentReasonRequired");
+    }
+    if (!values.startDate) {
+      errors.startDate = t("requests.studentStartRequired");
+    }
+  }
   if (fields.includes("period") && values.startDate && values.endDate && values.endDate < values.startDate) {
     errors.endDate = t("requests.invalidDates");
   }
@@ -67,6 +81,11 @@ export function validateTypeFields(fields, values, t) {
 
 /** Adds the type-specific fields to a request form payload. */
 export function appendTypeFields(payload, fields, values) {
+  if (fields.includes("student")) {
+    payload.append("studentGroup", values.studentGroup.trim());
+    payload.append("studentName", values.studentName.trim());
+    payload.append("studentReason", values.studentReason.trim());
+  }
   if (fields.includes("period")) {
     payload.append("startDate", values.startDate);
     payload.append("endDate", values.endDate);
@@ -91,7 +110,9 @@ function FieldError({ message }) {
 }
 
 /** Form fields that depend on the request type. Rendered straight into the form grid. */
-export function RequestTypeFields({ fields, values, errors, onChange, t, fullWidthClass }) {
+export function RequestTypeFields({ fields, values, errors, onChange, t, fullWidthClass, groupFromProfile = "" }) {
+  const isStudent = fields.includes("student");
+
   function updateItem(index, name, value) {
     onChange(
       "items",
@@ -101,14 +122,58 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
 
   return (
     <>
+      {isStudent ? (
+        <>
+          <label>
+            {t("requests.studentGroup")}
+            <input
+              className={errors.studentGroup ? "input-error" : ""}
+              value={values.studentGroup}
+              onChange={(event) => onChange("studentGroup", event.target.value)}
+              placeholder={t("requests.studentGroupPlaceholder")}
+            />
+            {groupFromProfile && values.studentGroup === groupFromProfile ? (
+              <span className="field-hint">{t("requests.studentGroupHint")}</span>
+            ) : null}
+            <FieldError message={errors.studentGroup} />
+          </label>
+          <label>
+            {t("requests.studentName")}
+            <input
+              className={errors.studentName ? "input-error" : ""}
+              value={values.studentName}
+              onChange={(event) => onChange("studentName", event.target.value)}
+              placeholder={t("requests.studentNamePlaceholder")}
+            />
+            <FieldError message={errors.studentName} />
+          </label>
+          <label className={fullWidthClass}>
+            {t("requests.studentReason")}
+            <input
+              className={errors.studentReason ? "input-error" : ""}
+              value={values.studentReason}
+              onChange={(event) => onChange("studentReason", event.target.value)}
+              placeholder={t("requests.studentReasonPlaceholder")}
+            />
+            <FieldError message={errors.studentReason} />
+          </label>
+        </>
+      ) : null}
+
       {fields.includes("period") ? (
         <>
           <label>
-            {t("requests.startDate")}
-            <input type="date" value={values.startDate} onChange={(event) => onChange("startDate", event.target.value)} />
+            {t(isStudent ? "requests.studentPeriodFrom" : "requests.startDate")}
+            <input
+              className={errors.startDate ? "input-error" : ""}
+              type="date"
+              value={values.startDate}
+              onChange={(event) => onChange("startDate", event.target.value)}
+            />
+            <FieldError message={errors.startDate} />
           </label>
           <label>
-            {t("requests.endDate")}
+            {t(isStudent ? "requests.studentPeriodTo" : "requests.endDate")}
             <input
               className={errors.endDate ? "input-error" : ""}
               type="date"
@@ -117,10 +182,12 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
             />
             <FieldError message={errors.endDate} />
           </label>
-          <label>
-            {t("requests.absenceTime")}
-            <input value={values.absenceTime} onChange={(event) => onChange("absenceTime", event.target.value)} />
-          </label>
+          {isStudent ? null : (
+            <label>
+              {t("requests.absenceTime")}
+              <input value={values.absenceTime} onChange={(event) => onChange("absenceTime", event.target.value)} />
+            </label>
+          )}
         </>
       ) : null}
 
@@ -237,15 +304,32 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
 
 /** Read-only view of the type-specific fields in a request card. */
 export function RequestTypeSummary({ item, fields, t }) {
+  const hasStudent = fields.includes("student") && (item.studentGroup || item.studentName || item.studentReason);
   const hasTrip = fields.includes("trip") && (item.destination || item.purpose);
   const hasItems = fields.includes("items") && item.items?.length > 0;
   const hasAmount = fields.includes("amount") && typeof item.amount === "number";
-  if (!hasTrip && !hasItems && !hasAmount) {
+  if (!hasStudent && !hasTrip && !hasItems && !hasAmount) {
     return null;
   }
 
   return (
     <div className="request-type-summary">
+      {hasStudent ? (
+        <dl>
+          <div>
+            <dt>{t("requests.studentGroup")}</dt>
+            <dd>{item.studentGroup}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.studentName")}</dt>
+            <dd>{item.studentName}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.studentReason")}</dt>
+            <dd>{item.studentReason}</dd>
+          </div>
+        </dl>
+      ) : null}
       {hasTrip ? (
         <dl>
           <div>

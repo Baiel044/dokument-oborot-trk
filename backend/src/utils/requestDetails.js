@@ -4,7 +4,7 @@ const MAX_ITEMS = 50;
 const MAX_AMOUNT = 1e9;
 const MAX_TEXT = 300;
 
-/** Extra fields of a request type: "period", "amount", "items", "trip". */
+/** Extra fields of a request type: "period", "amount", "items", "trip", "student". */
 function getRequestFields(type) {
   return REQUEST_TYPE_FIELDS[String(type || "").trim()] || [];
 }
@@ -56,12 +56,34 @@ function parseRequestDetails(type, body = {}) {
     items: [],
     destination: "",
     purpose: "",
+    studentGroup: "",
+    studentName: "",
+    studentReason: "",
   };
+
+  if (fields.includes("student")) {
+    values.studentGroup = String(body.studentGroup || "").trim().slice(0, 60);
+    values.studentName = String(body.studentName || "").trim().slice(0, MAX_TEXT);
+    values.studentReason = String(body.studentReason || "").trim().slice(0, MAX_TEXT);
+    if (!values.studentGroup) {
+      return { message: "Тайпаны жазыңыз." };
+    }
+    if (!values.studentName) {
+      return { message: "Студенттин аты-жөнүн жазыңыз." };
+    }
+    if (!values.studentReason) {
+      return { message: "Себебин жазыңыз." };
+    }
+    if (!String(body.startDate || "").trim()) {
+      return { message: "Мөөнөтүн көрсөтүңүз: кайсы күндөн баштап." };
+    }
+  }
 
   if (fields.includes("period")) {
     values.startDate = String(body.startDate || "").trim();
     values.endDate = String(body.endDate || "").trim() || values.startDate;
-    values.absenceTime = String(body.absenceTime || "").trim();
+    // A curator's notice is about the student, so the curator's own time away does not apply.
+    values.absenceTime = fields.includes("student") ? "" : String(body.absenceTime || "").trim();
     if (values.startDate && values.endDate && values.endDate < values.startDate) {
       return { message: "Аяктоо күнү башталыш күндөн эрте боло албайт." };
     }

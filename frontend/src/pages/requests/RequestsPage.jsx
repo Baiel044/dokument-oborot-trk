@@ -53,7 +53,7 @@ function RequestTypeOptions({ types, groups, language }) {
   );
 }
 
-function createInitialForm(language) {
+function createInitialForm(language, user) {
   return {
     type: "",
     documentTitle: "",
@@ -66,6 +66,10 @@ function createInitialForm(language) {
     items: [emptyItem()],
     destination: "",
     purpose: "",
+    // A curator's notice starts with the group from the curator's profile.
+    studentGroup: user?.curatorGroup || "",
+    studentName: "",
+    studentReason: "",
     status: DIRECTOR_REVIEW_STATUS,
     attachment: null,
   };
@@ -86,6 +90,9 @@ function createEditForm(requestItem) {
       : [emptyItem()],
     destination: requestItem.destination || "",
     purpose: requestItem.purpose || "",
+    studentGroup: requestItem.studentGroup || "",
+    studentName: requestItem.studentName || "",
+    studentReason: requestItem.studentReason || "",
     attachment: null,
   };
 }
@@ -174,7 +181,7 @@ export function RequestsPage() {
     dateFrom: "",
     dateTo: "",
   });
-  const [form, setForm] = useState(() => createInitialForm(language));
+  const [form, setForm] = useState(() => createInitialForm(language, user));
   const [editingRequestId, setEditingRequestId] = useState("");
   const [editForm, setEditForm] = useState(null);
   const [editFieldErrors, setEditFieldErrors] = useState({});
@@ -492,7 +499,7 @@ export function RequestsPage() {
       }
 
       await api.post("/api/requests", payload);
-      setForm(createInitialForm(language));
+      setForm(createInitialForm(language, user));
       setFieldErrors({});
       toast.success(t("requests.success"));
       loadPage();
@@ -768,6 +775,7 @@ export function RequestsPage() {
               onChange={updateField}
               t={t}
               fullWidthClass="grid-form__full"
+              groupFromProfile={user.curatorGroup || ""}
             />
 
             <label>

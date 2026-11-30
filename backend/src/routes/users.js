@@ -33,6 +33,10 @@ function canViewUsers(user) {
   return ["ADMIN", "DIRECTOR", "HR"].includes(user.roleCode);
 }
 
+// The group a teacher is curator of, e.g. "ИТУ-23"; it fills in the curator's notice.
+const MAX_CURATOR_GROUP_LENGTH = 60;
+const CURATOR_GROUP_TOO_LONG = `Тайпанын аталышы ${MAX_CURATOR_GROUP_LENGTH} белгиден ашпашы керек.`;
+
 function enrichUser(user) {
   return {
     ...sanitizeUser(user),
@@ -281,6 +285,7 @@ router.post("/", authenticate, async (req, res) => {
   const password = String(req.body.password || "");
   const phone = String(req.body.phone || "").trim();
   const position = String(req.body.position || "").trim();
+  const curatorGroup = String(req.body.curatorGroup || "").trim();
   const roleCode = String(req.body.roleCode || "").trim();
   const departmentId = String(req.body.departmentId || "").trim();
   const status = String(req.body.status || "active").trim();
@@ -306,6 +311,9 @@ router.post("/", authenticate, async (req, res) => {
   if (!["active", "pending", "blocked"].includes(status)) {
     return res.status(400).json({ message: "Туура абалды тандаңыз." });
   }
+  if (curatorGroup.length > MAX_CURATOR_GROUP_LENGTH) {
+    return res.status(400).json({ message: CURATOR_GROUP_TOO_LONG });
+  }
 
   const passwordHash = await hashPassword(password);
   const db = readDb();
@@ -325,6 +333,7 @@ router.post("/", authenticate, async (req, res) => {
     username,
     passwordHash,
     position,
+    curatorGroup,
     departmentId,
     roleCode,
     status,
@@ -383,10 +392,18 @@ router.put("/:id", authenticate, async (req, res) => {
   }
 
   const allowedFields = canManageUsers(req.user)
-    ? ["fullName", "email", "phone", "username", "position", "departmentId", "roleCode", "status"]
+    ? ["fullName", "email", "phone", "username", "position", "curatorGroup", "departmentId", "roleCode", "status"]
     : req.user.roleCode === "HR"
-    ? ["fullName", "email", "phone", "position", "departmentId"]
-    : ["fullName", "email", "phone", "position"];
+    ? ["fullName", "email", "phone", "position", "curatorGroup", "departmentId"]
+    : ["fullName", "email", "phone", "position", "curatorGroup"];
+
+  if (allowedFields.includes("curatorGroup") && req.body.curatorGroup !== undefined) {
+    const curatorGroup = String(req.body.curatorGroup ?? "").trim();
+    if (curatorGroup.length > MAX_CURATOR_GROUP_LENGTH) {
+      return res.status(400).json({ message: CURATOR_GROUP_TOO_LONG });
+    }
+    target.curatorGroup = curatorGroup;
+  }
 
   if (allowedFields.includes("email") && req.body.email !== undefined) {
     const email = String(req.body.email).trim().toLowerCase();
@@ -428,7 +445,7 @@ router.put("/:id", authenticate, async (req, res) => {
   }
 
   allowedFields
-    .filter((field) => !["email", "username"].includes(field))
+    .filter((field) => !["email", "username", "curatorGroup"].includes(field))
     .forEach((field) => {
       if (req.body[field] !== undefined) {
         target[field] = req.body[field];
