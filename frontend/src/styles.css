@@ -4961,3 +4961,368 @@ input[type="radio"] {
   gap: var(--space-3);
   margin-top: var(--space-2);
 }
+
+/* ---------- Landing: modules orbit ---------- */
+.landing-orbit-section {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 80% 50%, rgba(13, 148, 136, 0.12), transparent 45%),
+    radial-gradient(circle at 15% 20%, var(--color-primary-50), transparent 50%), var(--color-bg);
+}
+
+.landing-orbit-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(37, 99, 235, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37, 99, 235, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(circle at 70% 50%, #000 20%, transparent 75%);
+}
+
+.landing-orbit-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.landing-orbit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.landing-eyebrow {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-primary-500);
+}
+
+.landing-orbit-copy h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.landing-orbit-copy > p {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.landing-orbit-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.landing-orbit-stats > div {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
+}
+
+.landing-orbit-stats dt {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.landing-orbit-stats dd {
+  margin: 4px 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+/* The labels hang outside the circle, so the stage leaves room for them on the sides. */
+.landing-orbit {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 28px 96px;
+}
+
+.landing-orbit-stage {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.landing-orbit-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.landing-orbit-ring {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 0.25;
+  stroke-dasharray: 0.8 1.2;
+}
+
+.landing-orbit-ring--mid {
+  stroke: rgba(37, 99, 235, 0.14);
+  stroke-dasharray: none;
+}
+
+.landing-orbit-spoke {
+  stroke: rgba(71, 84, 103, 0.22);
+  stroke-width: 0.22;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+}
+
+.landing-orbit-spoke.is-active {
+  stroke: var(--color-primary-500);
+  stroke-width: 0.45;
+}
+
+.landing-orbit-core-ring {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: rgba(13, 148, 136, 0.45);
+  stroke-width: 0.4;
+}
+
+.landing-orbit-satellites {
+  transform-origin: 50px 50px;
+  animation: landing-orbit-spin 18s linear infinite;
+}
+
+.landing-orbit-satellites--reverse {
+  animation-duration: 26s;
+  animation-direction: reverse;
+}
+
+.landing-orbit-satellites circle {
+  fill: var(--color-primary-500);
+}
+
+.landing-orbit-satellites circle.is-teal {
+  fill: var(--color-accent-teal);
+}
+
+.landing-orbit-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  aspect-ratio: 1;
+  margin: -13% 0 0 -13%;
+  border-radius: 50%;
+}
+
+.landing-orbit-core::before {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.35), rgba(37, 99, 235, 0.08) 45%, transparent 70%);
+  filter: blur(6px);
+  animation: landing-orbit-glow 4s ease-in-out infinite;
+}
+
+.landing-orbit-core img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.25), 0 12px 32px rgba(37, 99, 235, 0.35);
+  object-fit: contain;
+}
+
+.landing-orbit-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 99, 235, 0.45);
+  animation: landing-orbit-pulse 2.8s ease-out infinite;
+}
+
+.landing-orbit-nodes {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each node is a zero-size anchor at its point on the circle; the dot and label hang off it. */
+.landing-orbit-node {
+  position: absolute;
+  width: 0;
+  height: 0;
+  cursor: default;
+}
+
+.landing-orbit-dot {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--color-primary-500);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.08);
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-orbit-label {
+  position: absolute;
+  top: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  transition: color 0.2s ease;
+}
+
+.landing-orbit-node--right .landing-orbit-label {
+  left: 16px;
+}
+
+.landing-orbit-node--left .landing-orbit-label {
+  right: 16px;
+  text-align: right;
+}
+
+.landing-orbit-node--top .landing-orbit-label,
+.landing-orbit-node--bottom .landing-orbit-label {
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.landing-orbit-node--top .landing-orbit-label {
+  top: auto;
+  bottom: 14px;
+}
+
+.landing-orbit-node--bottom .landing-orbit-label {
+  top: 14px;
+}
+
+.landing-orbit-node.is-active .landing-orbit-dot {
+  background: var(--color-primary-500);
+  transform: scale(1.25);
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.15);
+}
+
+.landing-orbit-node.is-active .landing-orbit-label {
+  color: var(--color-primary-600);
+}
+
+@keyframes landing-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes landing-orbit-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes landing-orbit-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (max-width: 1024px) {
+  .landing-orbit-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-orbit-copy {
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-orbit-copy h2 {
+    font-size: 26px;
+  }
+
+  .landing-orbit-stats dt {
+    font-size: 22px;
+  }
+
+  .landing-orbit-stats > div {
+    padding: var(--space-3);
+  }
+
+  .landing-orbit {
+    padding: 24px 74px;
+  }
+
+  .landing-orbit-dot {
+    left: -6px;
+    top: -6px;
+    width: 12px;
+    height: 12px;
+    border-width: 2px;
+  }
+
+  .landing-orbit-label {
+    font-size: 10.5px;
+    white-space: normal;
+    width: max-content;
+    max-width: 72px;
+    line-height: 1.2;
+  }
+
+  .landing-orbit-node--right .landing-orbit-label {
+    left: 11px;
+  }
+
+  .landing-orbit-node--left .landing-orbit-label {
+    right: 11px;
+  }
+
+  .landing-orbit-node--top .landing-orbit-label {
+    bottom: 10px;
+    max-width: none;
+  }
+
+  .landing-orbit-node--bottom .landing-orbit-label {
+    top: 10px;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-orbit-satellites,
+  .landing-orbit-pulse,
+  .landing-orbit-core::before {
+    animation: none;
+  }
+}

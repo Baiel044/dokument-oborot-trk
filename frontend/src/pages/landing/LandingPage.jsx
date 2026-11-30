@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../../components/ui/LanguageSwitcher";
+import { ModulesOrbit } from "./ModulesOrbit";
 
 // three.js is large, so the 3D background loads separately and only on this page.
 // It is decoration only: if it fails to load, the hero simply shows without it.
@@ -68,6 +69,30 @@ const copyByLanguage = {
       stamp: "ЭЦП менен бекитилди",
       steps: ["Арыз жөнөтүлдү", "Директордо", "Кол коюлду"],
     },
+    orbitEyebrow: "Системанын бөлүмдөрү",
+    orbitTitle: "Документ иштеринин баары — бир системада",
+    orbitText:
+      "EduFlow TRK арыздарды, документтерди, кол коюуларды жана кабарларды бир жерге бириктирет. Бөлүмдөр бири-бири менен байланышкан: арыз бекитилгенде номер ыйгарылат, PDF түзүлөт жана автору билдирме алат.",
+    orbitStats: [
+      { value: "12", label: "бөлүм бир системада" },
+      { value: "6", label: "колдонуучу ролу" },
+      { value: "24/7", label: "онлайн, телефондон да" },
+    ],
+    orbitModules: [
+      "Арыздар",
+      "Документтер",
+      "ЭЦП",
+      "Расмий PDF",
+      "Номерлөө",
+      "QR-текшерүү",
+      "Архив",
+      "Кабарлар",
+      "Билдирмелер",
+      "Отчёттор",
+      "Журнал",
+      "Ролдор",
+    ],
+    logoAlt: "Таш-Көмүр аймактык колледжинин логотиби",
     whyTitle: "Эмне үчүн керек",
     whySubtitle: "Кагаз менен иштөөдөгү күнүмдүк көйгөйлөрдү чечет.",
     why: [
@@ -142,6 +167,30 @@ const copyByLanguage = {
       stamp: "Подписано ЭЦП",
       steps: ["Заявление отправлено", "У директора", "Подписано"],
     },
+    orbitEyebrow: "Разделы системы",
+    orbitTitle: "Вся работа с документами — в одной системе",
+    orbitText:
+      "EduFlow TRK объединяет заявления, документы, подписи и сообщения в одном месте. Разделы связаны между собой: при утверждении заявления присваивается номер, формируется PDF, а автор получает уведомление.",
+    orbitStats: [
+      { value: "12", label: "разделов в одной системе" },
+      { value: "6", label: "ролей пользователей" },
+      { value: "24/7", label: "онлайн, и с телефона" },
+    ],
+    orbitModules: [
+      "Заявления",
+      "Документы",
+      "ЭЦП",
+      "PDF на бланке",
+      "Нумерация",
+      "QR-проверка",
+      "Архив",
+      "Сообщения",
+      "Уведомления",
+      "Отчёты",
+      "Журнал",
+      "Роли",
+    ],
+    logoAlt: "Логотип Таш-Кумырского регионального колледжа",
     whyTitle: "Зачем это нужно",
     whySubtitle: "Система решает повседневные проблемы бумажного документооборота.",
     why: [
@@ -389,6 +438,27 @@ export function LandingPage() {
                 </motion.div>
               </motion.div>
               <DocumentPreview preview={copy.preview} />
+            </div>
+          </section>
+
+          <section id="modules" className="landing-section landing-orbit-section">
+            <div className="landing-container landing-orbit-inner">
+              <motion.div className="landing-orbit-copy" {...inView} variants={stagger(0, 0.1)}>
+                <motion.span className="landing-eyebrow" variants={fadeUp}>
+                  {copy.orbitEyebrow}
+                </motion.span>
+                <motion.h2 variants={fadeUp}>{copy.orbitTitle}</motion.h2>
+                <motion.p variants={fadeUp}>{copy.orbitText}</motion.p>
+                <motion.dl className="landing-orbit-stats" variants={stagger(0, 0.08)}>
+                  {copy.orbitStats.map(({ value, label }) => (
+                    <motion.div key={label} variants={fadeUp} whileHover={cardHover}>
+                      <dt>{value}</dt>
+                      <dd>{label}</dd>
+                    </motion.div>
+                  ))}
+                </motion.dl>
+              </motion.div>
+              <ModulesOrbit modules={copy.orbitModules} logoAlt={copy.logoAlt} />
             </div>
           </section>
 
