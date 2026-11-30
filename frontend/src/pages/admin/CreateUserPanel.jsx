@@ -22,6 +22,7 @@ const emptyForm = {
   password: "",
   phone: "",
   position: "",
+  curatorGroup: "",
   roleCode: "TEACHER",
   departmentId: "teaching",
   status: "active",
@@ -40,6 +41,8 @@ const copyByLanguage = {
     generate: "Сгенерировать",
     phone: "Телефон",
     position: "Должность",
+    curatorGroup: "Курируемая группа",
+    curatorGroupHint: "Только для кураторов, например ИТУ-23",
     role: "Роль",
     department: "Подразделение",
     status: "Статус",
@@ -66,6 +69,8 @@ const copyByLanguage = {
     generate: "Түзүп берүү",
     phone: "Телефон",
     position: "Кызматы",
+    curatorGroup: "Кураторлук тайпасы",
+    curatorGroupHint: "Кураторлор үчүн гана, мисалы ИТУ-23",
     role: "Ролу",
     department: "Бөлүм",
     status: "Абалы",
@@ -275,6 +280,10 @@ export function CreateUserPanel({ language, onCreated, onClose }) {
             <label className="field">
               <span className="field-label">{copy.position}</span>
               <input {...bind("position")} />
+            </label>
+            <label className="field">
+              <span className="field-label">{copy.curatorGroup}</span>
+              <input {...bind("curatorGroup")} maxLength={60} placeholder={copy.curatorGroupHint} />
             </label>
             <label className="field">
               <span className="field-label">{copy.status}</span>

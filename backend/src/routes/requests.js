@@ -102,6 +102,9 @@ function normalizeRequest(request, users) {
     items: Array.isArray(request.items) ? request.items : [],
     destination: request.destination || "",
     purpose: request.purpose || "",
+    studentGroup: request.studentGroup || "",
+    studentName: request.studentName || "",
+    studentReason: request.studentReason || "",
     routeHistory: Array.isArray(request.routeHistory)
       ? request.routeHistory.map((step) => ({
           ...step,
@@ -217,6 +220,9 @@ function applyRequestFilters(requests, query) {
       request.comment,
       request.destination,
       request.purpose,
+      request.studentGroup,
+      request.studentName,
+      request.studentReason,
       ...(request.items || []).map((item) => item.name),
       request.status,
       request.authorName,
@@ -395,7 +401,9 @@ router.post("/", authenticate, removeUploadOnFailure, upload.single("attachment"
     ? {
         startDate: details.values.startDate || createdAt.slice(0, 10),
         endDate: details.values.endDate || createdAt.slice(0, 10),
-        absenceTime: details.values.absenceTime || "Толук күн",
+        absenceTime: getRequestFields(normalizedType).includes("student")
+          ? ""
+          : details.values.absenceTime || "Толук күн",
       }
     : {};
   const parsedStatus = parseSubmittedStatus(status);
@@ -516,6 +524,9 @@ router.put("/:id", authenticate, requireRequestEditPermission, removeUploadOnFai
     items: req.body.items ?? request.items,
     destination: req.body.destination ?? request.destination,
     purpose: req.body.purpose ?? request.purpose,
+    studentGroup: req.body.studentGroup ?? request.studentGroup,
+    studentName: req.body.studentName ?? request.studentName,
+    studentReason: req.body.studentReason ?? request.studentReason,
   });
   if (details.message) {
     return res.status(400).json({ message: details.message });

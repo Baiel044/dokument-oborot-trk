@@ -31,6 +31,7 @@ test("each request type has its own fields", () => {
   assert.deepEqual(getRequestFields("Керектүү буюмдарды сатып алууга арыз"), ["amount", "items"]);
   assert.deepEqual(getRequestFields("Күйүүчү май алууга арыз"), ["amount"]);
   assert.deepEqual(getRequestFields("Кызматтык кат"), []);
+  assert.deepEqual(getRequestFields("Куратордун билдирүүсү"), ["student", "period"]);
 });
 
 test("period is kept only for absence and trip requests", () => {
@@ -43,6 +44,9 @@ test("period is kept only for absence and trip requests", () => {
     items: [],
     destination: "",
     purpose: "",
+    studentGroup: "",
+    studentName: "",
+    studentReason: "",
   });
   const letter = parseRequestDetails("Кызматтык кат", body).values;
   assert.equal(letter.startDate, "");
@@ -94,4 +98,44 @@ test("fields of other types are dropped", () => {
   const { values } = parseRequestDetails("Кызматтык кат", { amount: "100", destination: "Ош" });
   assert.equal(values.amount, null);
   assert.equal(values.destination, "");
+});
+
+test("curator notice needs the group, the student, the reason and the start date", () => {
+  const type = "Куратордун билдирүүсү";
+  const full = {
+    studentGroup: " ИТУ-23 ",
+    studentName: " Асанов Бекзат ",
+    studentReason: " Ооруп калды ",
+    startDate: "2026-12-01",
+    endDate: "2026-12-03",
+    absenceTime: "Толук күн",
+  };
+  assert.match(parseRequestDetails(type, { ...full, studentGroup: "" }).message, /тайпа/i);
+  assert.match(parseRequestDetails(type, { ...full, studentName: " " }).message, /студент/i);
+  assert.match(parseRequestDetails(type, { ...full, studentReason: "" }).message, /себеб/i);
+  assert.match(parseRequestDetails(type, { ...full, startDate: "" }).message, /мөөнөт/i);
+  assert.match(parseRequestDetails(type, { ...full, endDate: "2026-11-30" }).message, /аяктоо/i);
+
+  const { values, message } = parseRequestDetails(type, full);
+  assert.equal(message, undefined);
+  assert.equal(values.studentGroup, "ИТУ-23");
+  assert.equal(values.studentName, "Асанов Бекзат");
+  assert.equal(values.studentReason, "Ооруп калды");
+  assert.equal(values.startDate, "2026-12-01");
+  assert.equal(values.endDate, "2026-12-03");
+  // A student's absence has no "time away" of the curator.
+  assert.equal(values.absenceTime, "");
+});
+
+test("curator notice is listed under its own group", () => {
+  const { REQUEST_TYPES, REQUEST_TYPE_GROUPS } = require("../src/utils/catalogs");
+  assert.ok(REQUEST_TYPES.includes("Куратордун билдирүүсү"));
+  const group = REQUEST_TYPE_GROUPS.find((item) => item.title === "Студенттер боюнча");
+  assert.deepEqual(group?.types, ["Куратордун билдирүүсү"]);
+});
+
+test("student fields are dropped from other types", () => {
+  const { values } = parseRequestDetails("Кызматтык кат", { studentName: "Асанов", studentGroup: "ИТУ-23" });
+  assert.equal(values.studentName, "");
+  assert.equal(values.studentGroup, "");
 });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
 import {
   getLocale,
@@ -241,7 +242,7 @@ export function ReportsPage() {
   }
 
   if (!report) {
-    return <div className="page-loader">{t("reports.loading")}</div>;
+    return <PageSkeleton variant="dashboard" label={t("reports.loading")} />;
   }
 
   const statusEntries = Object.entries(report.requestsByStatus || {}).map(([status, value]) => [

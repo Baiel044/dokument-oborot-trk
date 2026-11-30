@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { PageSkeleton } from "../../components/ui/Skeleton";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
 
@@ -120,6 +121,7 @@ export function NotificationsPage() {
   const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
+  const [loaded, setLoaded] = useState(false);
 
   const labels =
     language === "ru"
@@ -150,8 +152,12 @@ export function NotificationsPage() {
   }, []);
 
   async function loadNotifications() {
-    const data = await api.get("/api/notifications");
-    setNotifications(data.notifications);
+    try {
+      const data = await api.get("/api/notifications");
+      setNotifications(data.notifications);
+    } finally {
+      setLoaded(true);
+    }
   }
 
   async function markAsRead(id) {
@@ -197,7 +203,9 @@ export function NotificationsPage() {
           ) : null}
         </div>
 
-        {notifications.length ? (
+        {!loaded ? (
+          <PageSkeleton variant="list" rows={5} label={t("common.loading")} />
+        ) : notifications.length ? (
           <div className="notifications-model__list">
             {notifications.map((item, index) => {
               const targetPath = getSafeNotificationTarget(item.targetPath);

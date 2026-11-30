@@ -113,3 +113,24 @@ test("editing a user rejects unknown roles", async () => {
   const { status } = await call("PUT", "/api/users/user-teacher", { token: admin, body: { roleCode: "GOD" } });
   assert.equal(status, 400);
 });
+
+test("a curator's group is stored, shown in the profile and editable by the curator", async () => {
+  const admin = await login("admin", "admin123");
+  const created = await call("POST", "/api/users", {
+    token: admin,
+    body: { ...validUser, username: "curator.one", email: "curator.one@college.kg", roleCode: "TEACHER", departmentId: "teaching", curatorGroup: " ИТУ-23 " },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.user.curatorGroup, "ИТУ-23");
+
+  const token = await login("curator.one", validUser.password);
+  const me = await call("GET", "/api/auth/me", { token });
+  assert.equal(me.data.user.curatorGroup, "ИТУ-23");
+
+  const own = await call("PUT", `/api/users/${created.data.user.id}`, { token, body: { curatorGroup: "ИТУвеч-24" } });
+  assert.equal(own.status, 200);
+  assert.equal(own.data.user.curatorGroup, "ИТУвеч-24");
+
+  const tooLong = await call("PUT", `/api/users/${created.data.user.id}`, { token, body: { curatorGroup: "x".repeat(61) } });
+  assert.equal(tooLong.status, 400);
+});

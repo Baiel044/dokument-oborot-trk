@@ -32,6 +32,7 @@ function sanitizeUser(user) {
     phone: user.phone,
     username: user.username,
     position: user.position,
+    curatorGroup: user.curatorGroup || "",
     departmentId: user.departmentId,
     roleCode: user.roleCode,
     status: user.status,

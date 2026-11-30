@@ -27,6 +27,7 @@ const REQUEST_TYPES = [
   "Аванс же акча каражатын бөлүүгө арыз",
   "Оңдоо иштерине арыз (имарат, жабдык, унаа)",
   "Күйүүчү май алууга арыз",
+  "Куратордун билдирүүсү",
 ];
 
 // Тандоо тизмесинде өзүнчө аталыш алдында көрсөтүлүүчү түрлөр. Ар бири REQUEST_TYPES ичинде да болушу керек.
@@ -41,11 +42,16 @@ const REQUEST_TYPE_GROUPS = [
       "Күйүүчү май алууга арыз",
     ],
   },
+  {
+    title: "Студенттер боюнча",
+    types: ["Куратордун билдирүүсү"],
+  },
 ];
 
 // Extra fields shown in the form and the PDF:
 // period — dates and time away, amount — sum in figures and words,
-// items — purchase table whose total is the amount, trip — destination and purpose.
+// items — purchase table whose total is the amount, trip — destination and purpose,
+// student — the curator's group, the student and the reason (the period is then required).
 const REQUEST_TYPE_FIELDS = {
   "Жумуштан суранып чыгуу": ["period"],
   "Өргүүгө арыз": ["period"],
@@ -55,6 +61,7 @@ const REQUEST_TYPE_FIELDS = {
   "Аванс же акча каражатын бөлүүгө арыз": ["amount"],
   "Оңдоо иштерине арыз (имарат, жабдык, унаа)": ["amount"],
   "Күйүүчү май алууга арыз": ["amount"],
+  "Куратордун билдирүүсү": ["student", "period"],
 };
 
 const REQUEST_STATUSES = [

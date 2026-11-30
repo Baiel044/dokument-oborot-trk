@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
 import { api, buildAssetUrl } from "../../services/api";
 import { translateRole, translateUserStatus } from "../../utils/localization";
 
 export function ProfilePage() {
   const { user, setUser } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const labels =
     language === "ru"
       ? {
@@ -14,6 +16,8 @@ export function ProfilePage() {
           save: "Сохранить",
           cancel: "Отмена",
           position: "Должность",
+          curatorGroup: "Курируемая группа",
+          curatorGroupPlaceholder: "Например: ИТУ-23 (если вы куратор)",
           saved: "Профиль обновлён.",
           required: "ФИО и email обязательны.",
           securityTitle: "Безопасность аккаунта",
@@ -31,6 +35,8 @@ export function ProfilePage() {
           save: "Сактоо",
           cancel: "Жокко чыгаруу",
           position: "Кызматы",
+          curatorGroup: "Кураторлук тайпасы",
+          curatorGroupPlaceholder: "Мисалы: ИТУ-23 (куратор болсоңуз)",
           saved: "Профиль жаңыртылды.",
           required: "Аты-жөнү жана email милдеттүү.",
           securityTitle: "Аккаунт коопсуздугу",
@@ -77,6 +83,7 @@ export function ProfilePage() {
     email: user.email || "",
     phone: user.phone || "",
     position: user.position || "",
+    curatorGroup: user.curatorGroup || "",
   });
   const [passwordDraft, setPasswordDraft] = useState({
     currentPassword: "",
@@ -90,6 +97,7 @@ export function ProfilePage() {
       email: user.email || "",
       phone: user.phone || "",
       position: user.position || "",
+      curatorGroup: user.curatorGroup || "",
     });
   }, [user]);
 
@@ -137,10 +145,11 @@ export function ProfilePage() {
         email: draft.email.trim(),
         phone: draft.phone.trim(),
         position: draft.position.trim(),
+        curatorGroup: draft.curatorGroup.trim(),
       });
       setUser(data.user);
       setIsEditing(false);
-      setFeedback({ type: "success", text: labels.saved });
+      toast.success(labels.saved);
     } catch (error) {
       setFeedback({ type: "error", text: error.message });
     }
@@ -166,7 +175,7 @@ export function ProfilePage() {
         localStorage.setItem("eduflow-token", data.token);
       }
       setPasswordDraft({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPasswordFeedback({ type: "success", text: labels.passwordChanged });
+      toast.success(labels.passwordChanged);
     } catch (error) {
       setPasswordFeedback({ type: "error", text: error.message });
     }
@@ -197,7 +206,7 @@ export function ProfilePage() {
       setUser(data.user);
       setAvatarPreviewUrl("");
       setAvatarLoadFailed(false);
-      setAvatarFeedback({ type: "success", text: data.message || avatarLabels.updated });
+      toast.success(data.message || avatarLabels.updated);
     } catch (error) {
       setAvatarFeedback({ type: "error", text: error.message });
     } finally {
@@ -302,6 +311,15 @@ export function ProfilePage() {
               {labels.position}
               <input value={draft.position} onChange={(event) => updateDraft("position", event.target.value)} />
             </label>
+            <label>
+              {labels.curatorGroup}
+              <input
+                value={draft.curatorGroup}
+                maxLength={60}
+                placeholder={labels.curatorGroupPlaceholder}
+                onChange={(event) => updateDraft("curatorGroup", event.target.value)}
+              />
+            </label>
             <div className="inline-actions grid-form__full">
               <button className="primary-button" type="submit">
                 {labels.save}
@@ -339,6 +357,10 @@ export function ProfilePage() {
             <div>
               <span>{labels.position}</span>
               <strong>{user.position || "—"}</strong>
+            </div>
+            <div>
+              <span>{labels.curatorGroup}</span>
+              <strong>{user.curatorGroup || "—"}</strong>
             </div>
             <div>
               <span>{t("profile.role")}</span>

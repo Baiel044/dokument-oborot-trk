@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { PageSkeleton } from "../../components/ui/Skeleton";
+import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
@@ -51,7 +53,7 @@ function RequestTypeOptions({ types, groups, language }) {
   );
 }
 
-function createInitialForm(language) {
+function createInitialForm(language, user) {
   return {
     type: "",
     documentTitle: "",
@@ -64,6 +66,10 @@ function createInitialForm(language) {
     items: [emptyItem()],
     destination: "",
     purpose: "",
+    // A curator's notice starts with the group from the curator's profile.
+    studentGroup: user?.curatorGroup || "",
+    studentName: "",
+    studentReason: "",
     status: DIRECTOR_REVIEW_STATUS,
     attachment: null,
   };
@@ -84,6 +90,9 @@ function createEditForm(requestItem) {
       : [emptyItem()],
     destination: requestItem.destination || "",
     purpose: requestItem.purpose || "",
+    studentGroup: requestItem.studentGroup || "",
+    studentName: requestItem.studentName || "",
+    studentReason: requestItem.studentReason || "",
     attachment: null,
   };
 }
@@ -155,6 +164,7 @@ function formatShortDate(value, language) {
 export function RequestsPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const [searchParams] = useSearchParams();
   const targetRequestId = searchParams.get("request") || "";
   const [requests, setRequests] = useState([]);
@@ -171,13 +181,13 @@ export function RequestsPage() {
     dateFrom: "",
     dateTo: "",
   });
-  const [form, setForm] = useState(() => createInitialForm(language));
+  const [form, setForm] = useState(() => createInitialForm(language, user));
   const [editingRequestId, setEditingRequestId] = useState("");
   const [editForm, setEditForm] = useState(null);
   const [editFieldErrors, setEditFieldErrors] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [deleteError, setDeleteError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
@@ -408,12 +418,18 @@ export function RequestsPage() {
     if (filters.dateTo) params.set("dateTo", filters.dateTo);
 
     const requestsUrl = params.toString() ? `/api/requests?${params.toString()}` : "/api/requests";
-    const [requestsData, catalogs] = await Promise.all([api.get(requestsUrl), api.get("/api/meta/catalogs")]);
-    setRequests(requestsData.requests);
-    setRequestTypes(catalogs.requestTypes);
-    setRequestTypeGroups(catalogs.requestTypeGroups || []);
-    setRequestTypeFields(catalogs.requestTypeFields || null);
-    setRequestStatuses(catalogs.requestStatuses || []);
+    try {
+      const [requestsData, catalogs] = await Promise.all([api.get(requestsUrl), api.get("/api/meta/catalogs")]);
+      setRequests(requestsData.requests);
+      setRequestTypes(catalogs.requestTypes);
+      setRequestTypeGroups(catalogs.requestTypeGroups || []);
+      setRequestTypeFields(catalogs.requestTypeFields || null);
+      setRequestStatuses(catalogs.requestStatuses || []);
+    } catch (loadError) {
+      toast.error(loadError.message || t("common.requestError"));
+    } finally {
+      setRequestsLoaded(true);
+    }
   }
 
   function updateField(name, value) {
@@ -461,7 +477,6 @@ export function RequestsPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
-    setSuccess("");
 
     const validationErrors = validateRequestForm(form);
     if (Object.keys(validationErrors).length) {
@@ -484,9 +499,9 @@ export function RequestsPage() {
       }
 
       await api.post("/api/requests", payload);
-      setForm(createInitialForm(language));
+      setForm(createInitialForm(language, user));
       setFieldErrors({});
-      setSuccess(t("requests.success"));
+      toast.success(t("requests.success"));
       loadPage();
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (submitError) {
@@ -502,13 +517,19 @@ export function RequestsPage() {
 
     const signatureName = window.prompt(t("requests.signaturePrompt"), user.fullName) || user.fullName;
 
-    await api.put(`/api/requests/${requestItem.id}/status`, {
-      status: route.status,
-      nextRoleCode: route.nextRoleCode,
-      directorComment,
-      signatureName,
-    });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/status`, {
+        status: route.status,
+        nextRoleCode: route.nextRoleCode,
+        directorComment,
+        signatureName,
+      });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
 
+    toast.success(t("toast.routed"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -521,13 +542,19 @@ export function RequestsPage() {
 
     const signatureName = window.prompt(t("requests.signaturePrompt"), user.fullName) || user.fullName;
 
-    await api.put(`/api/requests/${requestItem.id}/status`, {
-      status: "Директор кол койду",
-      nextRoleCode: "DIRECTOR",
-      directorComment,
-      signatureName,
-    });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/status`, {
+        status: "Директор кол койду",
+        nextRoleCode: "DIRECTOR",
+        directorComment,
+        signatureName,
+      });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
 
+    toast.stamp(t("toast.stamp"), t("toast.approved"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -538,14 +565,20 @@ export function RequestsPage() {
       return;
     }
 
-    await api.put(`/api/requests/${requestItem.id}/submit`, { comment });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/submit`, { comment });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
+
+    toast.success(t("toast.resubmitted"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
 
   function startEditRequest(requestItem) {
     setError("");
-    setSuccess("");
     setEditingRequestId(requestItem.id);
     setEditForm(createEditForm(requestItem));
     setEditFieldErrors({});
@@ -554,7 +587,6 @@ export function RequestsPage() {
   async function saveEditedRequest(event, requestItem) {
     event.preventDefault();
     setError("");
-    setSuccess("");
 
     const validationErrors = validateRequestForm(editForm);
     if (Object.keys(validationErrors).length) {
@@ -579,7 +611,7 @@ export function RequestsPage() {
       setEditingRequestId("");
       setEditForm(null);
       setEditFieldErrors({});
-      setSuccess(filterLabels.editSuccess);
+      toast.success(filterLabels.editSuccess);
       loadPage();
     } catch (submitError) {
       setError(submitError.message);
@@ -592,7 +624,14 @@ export function RequestsPage() {
       return;
     }
 
-    await api.put(`/api/requests/${requestItem.id}/complete`, { comment });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/complete`, { comment });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
+
+    toast.success(t("toast.completed"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -610,6 +649,7 @@ export function RequestsPage() {
       await api.delete(`/api/requests/${deleteCandidate.id}`);
       setRequests((current) => current.filter((item) => item.id !== deleteCandidate.id));
       setDeleteCandidate(null);
+      toast.success(t("toast.requestDeleted"));
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (submitError) {
       setDeleteError(submitError.message || detailLabels.deleteError);
@@ -624,12 +664,18 @@ export function RequestsPage() {
       return;
     }
 
-    await api.put(`/api/requests/${requestItem.id}/status`, {
-      status: STATUS_RETURNED,
-      nextRoleCode: "TEACHER",
-      directorComment,
-    });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/status`, {
+        status: STATUS_RETURNED,
+        nextRoleCode: "TEACHER",
+        directorComment,
+      });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
 
+    toast.success(t("toast.returned"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -640,11 +686,17 @@ export function RequestsPage() {
       return;
     }
 
-    await api.put(`/api/requests/${requestItem.id}/status`, {
-      status: STATUS_REJECTED,
-      directorComment,
-    });
+    try {
+      await api.put(`/api/requests/${requestItem.id}/status`, {
+        status: STATUS_REJECTED,
+        directorComment,
+      });
+    } catch (actionError) {
+      toast.error(actionError.message || t("common.requestError"));
+      return;
+    }
 
+    toast.success(t("toast.rejected"));
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -723,6 +775,7 @@ export function RequestsPage() {
               onChange={updateField}
               t={t}
               fullWidthClass="grid-form__full"
+              groupFromProfile={user.curatorGroup || ""}
             />
 
             <label>
@@ -763,7 +816,6 @@ export function RequestsPage() {
             </label>
           </div>
 
-          {success ? <p className="form-success">{success}</p> : null}
           {error ? <p className="form-error">{error}</p> : null}
 
           <button className="primary-button" type="submit">
@@ -781,7 +833,7 @@ export function RequestsPage() {
             </button>
           ) : null}
           <span className="tag">
-            {filterLabels.found}: {requests.length}
+            {filterLabels.found}: {requestsLoaded ? requests.length : "…"}
           </span>
         </div>
 
@@ -874,7 +926,9 @@ export function RequestsPage() {
           <span />
         </div>
 
-        {requests.length ? (
+        {!requestsLoaded ? (
+          <PageSkeleton variant="list" rows={4} label={t("common.loading")} />
+        ) : requests.length ? (
           requests.map((item) => {
             const statusClass = statusToneClass(item.status);
             const currentRecipient =

@@ -5,6 +5,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { StatCard } from "../../components/ui/StatCard";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
 import { getLocale, translateRequestStatus } from "../../utils/localization";
 
@@ -207,7 +208,7 @@ export function DashboardPage() {
   const copy = useMemo(() => copyByLanguage[language] || copyByLanguage.ky, [language]);
 
   if (!data) {
-    return <div className="page-loader">{copy.loading}</div>;
+    return <PageSkeleton variant="dashboard" label={copy.loading} />;
   }
 
   const { summary, recentRequests, recentMessages, recentNotifications = [] } = data;

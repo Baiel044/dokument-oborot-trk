@@ -464,10 +464,15 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   await drawParagraph("Документтин аталышы / Название документа", request.documentTitle);
   await drawParagraph("Кайрылуунун түрү / Тип обращения", request.type);
   const fields = getRequestFields(request.type);
+  if (fields.includes("student")) {
+    await drawParagraph("Тайпа / Группа", request.studentGroup);
+    await drawParagraph("Студент / Студент", request.studentName);
+    await drawParagraph("Себеби / Причина", request.studentReason);
+  }
   if (fields.includes("period") && request.startDate) {
     await drawParagraph("Мөөнөтү / Период", formatPeriod(request.startDate, request.endDate));
   }
-  if (fields.includes("period")) {
+  if (fields.includes("period") && !fields.includes("student")) {
     await drawParagraph("Жок болгон убакыт / Время отсутствия", request.absenceTime);
   }
   if (fields.includes("trip")) {
