@@ -438,7 +438,7 @@ export function AdminPage() {
                     <input
                       value={draft.curatorGroup}
                       maxLength={60}
-                      placeholder="ИТУ-23"
+                      placeholder="ПОВ-1-24"
                       disabled={user.roleCode !== "ADMIN"}
                       onChange={(event) => updateDraft(item.id, "curatorGroup", event.target.value)}
                     />

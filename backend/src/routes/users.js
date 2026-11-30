@@ -33,7 +33,7 @@ function canViewUsers(user) {
   return ["ADMIN", "DIRECTOR", "HR"].includes(user.roleCode);
 }
 
-// The group a teacher is curator of, e.g. "ИТУ-23"; it fills in the curator's notice.
+// The group a teacher is curator of, e.g. "ПОВ-1-24"; it fills in the curator's notice.
 const MAX_CURATOR_GROUP_LENGTH = 60;
 const CURATOR_GROUP_TOO_LONG = `Тайпанын аталышы ${MAX_CURATOR_GROUP_LENGTH} белгиден ашпашы керек.`;
 
