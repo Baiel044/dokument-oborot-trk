@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
 import { UserPlus } from "lucide-react";
 import { api } from "../../services/api";
 import { CreateUserPanel } from "./CreateUserPanel";
@@ -34,6 +35,7 @@ function buildUserDraft(user) {
 export function AdminPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditEntityTypes, setAuditEntityTypes] = useState([]);
@@ -48,7 +50,6 @@ export function AdminPage() {
   const [pendingUsers, setPendingUsers] = useState([]);
   const [users, setUsers] = useState([]);
   const [drafts, setDrafts] = useState({});
-  const [feedback, setFeedback] = useState({ type: "", text: "" });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const selectedUserId = searchParams.get("user");
   const visibleUsers = selectedUserId ? users.filter((item) => item.id === selectedUserId) : users;
@@ -194,7 +195,7 @@ export function AdminPage() {
         }, {})
       );
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
@@ -223,7 +224,7 @@ export function AdminPage() {
       setAuditLogs(logsData.auditLogs);
       setAuditEntityTypes(logsData.entityTypes || []);
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
@@ -242,7 +243,7 @@ export function AdminPage() {
       link.remove();
       URL.revokeObjectURL(url);
     } catch (_error) {
-      setFeedback({ type: "error", text: labels.exportAuditError });
+      toast.error(labels.exportAuditError);
     }
   }
 
@@ -263,7 +264,6 @@ export function AdminPage() {
     }
 
     try {
-      setFeedback({ type: "", text: "" });
       await api.put(`/api/users/${userId}`, {
         fullName: draft.fullName,
         email: draft.email,
@@ -275,10 +275,10 @@ export function AdminPage() {
         roleCode: draft.roleCode,
         status: draft.status,
       });
-      setFeedback({ type: "success", text: labels.saved });
+      toast.success(labels.saved);
       await loadAdminData();
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
@@ -289,24 +289,22 @@ export function AdminPage() {
     }
 
     try {
-      setFeedback({ type: "", text: "" });
       await api.delete(`/api/users/${item.id}`);
-      setFeedback({ type: "success", text: labels.deleted });
+      toast.success(labels.deleted);
       await loadAdminData();
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
   async function approveUser(userId) {
     try {
-      setFeedback({ type: "", text: "" });
       await api.post(`/api/users/${userId}/approve`, {});
-      setFeedback({ type: "success", text: labels.approved });
+      toast.success(labels.approved);
       await loadAdminData();
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
@@ -317,13 +315,12 @@ export function AdminPage() {
     }
 
     try {
-      setFeedback({ type: "", text: "" });
       await api.post(`/api/users/${item.id}/reject`, { reason });
-      setFeedback({ type: "success", text: labels.rejected });
+      toast.success(labels.rejected);
       await loadAdminData();
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (error) {
-      setFeedback({ type: "error", text: error.message });
+      toast.error(error.message);
     }
   }
 
@@ -349,10 +346,6 @@ export function AdminPage() {
             onCreated={() => loadAdminData()}
             onClose={() => setIsCreateOpen(false)}
           />
-        ) : null}
-
-        {feedback.text ? (
-          <p className={`form-alert form-alert--${feedback.type}`}>{feedback.text}</p>
         ) : null}
 
         {user.roleCode !== "ADMIN" ? <p className="muted-text">{labels.directorAccess}</p> : null}

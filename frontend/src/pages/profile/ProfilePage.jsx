@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
 import { api, buildAssetUrl } from "../../services/api";
 import { translateRole, translateUserStatus } from "../../utils/localization";
 
 export function ProfilePage() {
   const { user, setUser } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const labels =
     language === "ru"
       ? {
@@ -140,7 +142,7 @@ export function ProfilePage() {
       });
       setUser(data.user);
       setIsEditing(false);
-      setFeedback({ type: "success", text: labels.saved });
+      toast.success(labels.saved);
     } catch (error) {
       setFeedback({ type: "error", text: error.message });
     }
@@ -166,7 +168,7 @@ export function ProfilePage() {
         localStorage.setItem("eduflow-token", data.token);
       }
       setPasswordDraft({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPasswordFeedback({ type: "success", text: labels.passwordChanged });
+      toast.success(labels.passwordChanged);
     } catch (error) {
       setPasswordFeedback({ type: "error", text: error.message });
     }
@@ -197,7 +199,7 @@ export function ProfilePage() {
       setUser(data.user);
       setAvatarPreviewUrl("");
       setAvatarLoadFailed(false);
-      setAvatarFeedback({ type: "success", text: data.message || avatarLabels.updated });
+      toast.success(data.message || avatarLabels.updated);
     } catch (error) {
       setAvatarFeedback({ type: "error", text: error.message });
     } finally {
