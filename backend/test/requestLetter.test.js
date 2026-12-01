@@ -8,6 +8,7 @@ const {
   formatPeriod,
   buildAddressLines,
   formatLetterDate,
+  buildAuthorSignature,
 } = require("../src/utils/requestLetter");
 
 test("dative suffix follows Kyrgyz vowel harmony and the last sound", () => {
@@ -83,4 +84,29 @@ test("a position keeps its abbreviations but starts with a small letter", () => 
   assert.equal(lines("Окутуучу")[2], "окутуучу");
   assert.equal(lines("IT адиси")[2], "IT адиси");
   assert.equal(lines("ТАКтын окутуучусу")[2], "ТАКтын окутуучусу");
+});
+
+test("the author's electronic signature is the latest time they sent the request", () => {
+  const request = {
+    id: "req_1",
+    userId: "user_teacher",
+    createdAt: "2026-11-27T04:00:00.000Z",
+    routeHistory: [
+      { actorUserId: "user_teacher", status: "Директор карап жатат", createdAt: "2026-11-27T04:00:00.000Z" },
+      { actorUserId: "user_director", status: "Окутуучуга кайтарылды", createdAt: "2026-11-27T06:00:00.000Z" },
+      { actorUserId: "user_teacher", status: "Директор карап жатат", createdAt: "2026-11-27T08:30:00.000Z" },
+      { actorUserId: "user_director", status: "Директор кол койду", createdAt: "2026-11-28T09:00:00.000Z" },
+    ],
+  };
+  const signature = buildAuthorSignature(request);
+  assert.equal(signature.signedAt, "2026-11-27T08:30:00.000Z");
+  assert.match(signature.code, /^[0-9A-F]{8}$/);
+  assert.equal(buildAuthorSignature(request).code, signature.code, "the code does not change");
+
+  const otherRequest = buildAuthorSignature({ ...request, id: "req_2" });
+  assert.notEqual(otherRequest.code, signature.code);
+
+  // Old requests without a route history fall back to the creation time.
+  assert.equal(buildAuthorSignature({ id: "req_3", userId: "u", createdAt: "2026-11-20T04:00:00.000Z" }).signedAt, "2026-11-20T04:00:00.000Z");
+  assert.equal(buildAuthorSignature({ id: "req_4" }), null);
 });

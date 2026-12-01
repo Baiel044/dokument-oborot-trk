@@ -20,6 +20,7 @@ const {
 } = require("./signatureStamp");
 const {
   buildAddressLines,
+  buildAuthorSignature,
   formatLetterDate,
   formatNumberAndDate,
   formatPeriod,
@@ -190,8 +191,8 @@ const FOOTER_Y = 30;
 const PARAGRAPH_INDENT = 36;
 
 // Spacing of the usual layout and of the tighter one used when the stamp would end up alone on a page.
-const REGULAR_LAYOUT = { labelGap: 2, paragraphGap: 8, addressGap: 14, headingGap: 22, cellPadding: 5 };
-const COMPACT_LAYOUT = { labelGap: 0, paragraphGap: 3, addressGap: 8, headingGap: 14, cellPadding: 3 };
+const REGULAR_LAYOUT = { labelGap: 2, paragraphGap: 8, addressGap: 14, headingGap: 22, cellPadding: 5, tableGap: 18, stampGap: 16 };
+const COMPACT_LAYOUT = { labelGap: 0, paragraphGap: 3, addressGap: 8, headingGap: 14, cellPadding: 3, tableGap: 14, stampGap: 12 };
 
 /** Liberation Serif has the same letter widths as Times New Roman and is free to ship with the code. */
 async function embedLetterFonts(pdfDoc) {
@@ -344,19 +345,19 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     }
   }
 
-  /** Date on the left, a line to sign on and the author's name on the right. */
-  async function drawAuthorSignature(date, name) {
+  /**
+   * One line closing the letter: on the right the author's electronic signature (they signed by
+   * sending the request from their own account), on the left when they signed and its code.
+   */
+  async function drawAuthorSignature(date, name, signature) {
     await ensureSpace(LINE_HEIGHT * 3);
     cursorY -= LINE_HEIGHT;
-    const signature = toPdfText(`____________  ${name}`);
-    page.drawText(toPdfText(date), { x: margin, y: cursorY, size: TEXT_SIZE, font, color: TEXT_COLOR });
-    page.drawText(signature, {
-      x: margin + contentWidth - font.widthOfTextAtSize(signature, TEXT_SIZE),
-      y: cursorY,
-      size: TEXT_SIZE,
-      font,
-      color: TEXT_COLOR,
-    });
+    const right = margin + contentWidth;
+    const signedLine = toPdfText(`Электрондук кол койду: ${name}`);
+    const when = signature ? toPdfText(`${formatSignedAt(signature.signedAt)} · код ${signature.code}`) : toPdfText(date);
+    const whenSize = signature ? SMALL_SIZE : TEXT_SIZE;
+    page.drawText(when, { x: margin, y: cursorY, size: whenSize, font, color: signature ? MUTED_COLOR : TEXT_COLOR });
+    page.drawText(signedLine, { x: right - font.widthOfTextAtSize(signedLine, TEXT_SIZE), y: cursorY, size: TEXT_SIZE, font, color: TEXT_COLOR });
     cursorY -= LINE_HEIGHT + layout.paragraphGap * 2;
   }
 
@@ -434,7 +435,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     const textY = cursorY - padding - TEXT_SIZE + 3;
     page.drawText(label, { x: margin + totalWidth - padding - bold.widthOfTextAtSize(label, TEXT_SIZE), y: textY, size: TEXT_SIZE, font: bold, color: TEXT_COLOR });
     page.drawText(totalText, { x: margin + contentWidth - padding - bold.widthOfTextAtSize(totalText, TEXT_SIZE), y: textY, size: TEXT_SIZE, font: bold, color: TEXT_COLOR });
-    cursorY -= height + 18;
+    cursorY -= height + layout.tableGap;
   }
 
   /** QR code with the public check page of this document, drawn as vector squares. */
@@ -458,7 +459,9 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
 
   /** QR code and the check link on the left, the director's stamp on the right, the signature details below. */
   async function drawStamp(signerName, verificationUrl, details) {
-    await ensureSpace(STAMP_HEIGHT + 30);
+    const detailLines = wrap(details, contentWidth, font, SMALL_SIZE);
+    // The stamp starts slightly above the cursor; below it come the gap and the signature details.
+    await ensureSpace(STAMP_HEIGHT - 6 + layout.stampGap + Math.round(SMALL_SIZE * 1.3) * detailLines.length);
     const topY = cursorY + 6;
     drawQrCode(verificationUrl, margin, topY, STAMP_HEIGHT);
     const captionX = margin + STAMP_HEIGHT + 10;
@@ -480,8 +483,8 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
       maxWidth: contentWidth * 0.45,
       signerName,
     });
-    cursorY = topY - STAMP_HEIGHT - 16;
-    await drawLines(wrap(details, contentWidth, font, SMALL_SIZE), { color: MUTED_COLOR, size: SMALL_SIZE });
+    cursorY = topY - STAMP_HEIGHT - layout.stampGap;
+    await drawLines(detailLines, { color: MUTED_COLOR, size: SMALL_SIZE });
   }
 
   /** A thin line and a small note at the bottom of every page: the signature code and the page number. */
@@ -584,7 +587,11 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     await drawField("Сумма", amountWithWords(request.amount));
   }
   await drawField("Кошумча маалымат", request.comment);
-  await drawAuthorSignature(formatLetterDate(request.createdAt), formatSignerName(author?.fullName));
+  await drawAuthorSignature(
+    formatLetterDate(request.createdAt),
+    formatSignerName(author?.fullName),
+    buildAuthorSignature(request)
+  );
 
   // Decision, stamp and QR code stay together on one page.
   const signatureDetails = `Кол койгон: ${formatFullName(director.fullName)}. ЭЦП ${signatureCode}, ${formatSignedAt(
@@ -596,7 +603,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     layout.paragraphGap +
     STAMP_HEIGHT +
     Math.round(SMALL_SIZE * 1.3) * wrap(signatureDetails, contentWidth, font, SMALL_SIZE).length +
-    16;
+    layout.stampGap;
   // The signature block may come down to just above the footer line.
   bottomMargin = SIGNATURE_BOTTOM_MARGIN;
   const pagesBefore = pdfDoc.getPageCount();

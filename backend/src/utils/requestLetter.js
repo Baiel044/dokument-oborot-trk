@@ -1,4 +1,8 @@
+const crypto = require("crypto");
 const { COLLEGE_TIME_ZONE, formatSignerName } = require("./signatureStamp");
+
+// Status of a request the author has sent to the director.
+const SENT_TO_DIRECTOR = "Директор карап жатат";
 
 // Kyrgyz suffix vowel by the last vowel of the word: back а/о, front е/ө.
 const SUFFIX_VOWEL = {
@@ -107,8 +111,34 @@ function buildAddressLines({ director, author }) {
   ];
 }
 
+/**
+ * The author's electronic signature: signing in and sending the request is the signature.
+ * Its time is the latest send to the director (a returned request is signed again when resent),
+ * and its code is derived from the request, the author and that time, so it never changes.
+ */
+function buildAuthorSignature(request) {
+  if (!request?.id || !request?.userId) {
+    return null;
+  }
+  const sends = (request.routeHistory || []).filter(
+    (step) => step.actorUserId === request.userId && step.status === SENT_TO_DIRECTOR && step.createdAt
+  );
+  const signedAt = sends.length ? sends[sends.length - 1].createdAt : request.createdAt;
+  if (!signedAt) {
+    return null;
+  }
+  const code = crypto
+    .createHash("sha256")
+    .update(`author|${request.id}|${request.userId}|${signedAt}`)
+    .digest("hex")
+    .slice(0, 8)
+    .toUpperCase();
+  return { signedAt, code };
+}
+
 module.exports = {
   buildAddressLines,
+  buildAuthorSignature,
   formatLetterDate,
   formatNumberAndDate,
   formatPeriod,

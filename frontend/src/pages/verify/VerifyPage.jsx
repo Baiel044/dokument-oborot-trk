@@ -4,7 +4,7 @@ import { CircleCheck, CircleX, Loader2, Search } from "lucide-react";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
-import { getLocale, translateRequestType } from "../../utils/localization";
+import { translateRequestType } from "../../utils/localization";
 
 const COPY = {
   ky: {
@@ -22,6 +22,8 @@ const COPY = {
     documentTitle: "Аталышы",
     type: "Кайрылуунун түрү",
     author: "Автору",
+    authorSigned: "Автордун электрондук колу",
+    code: "код",
     signedBy: "Кол койгон",
     signedAt: "Кол коюлган убакыт",
   },
@@ -40,10 +42,27 @@ const COPY = {
     documentTitle: "Название",
     type: "Тип обращения",
     author: "Автор",
+    authorSigned: "Электронная подпись автора",
+    code: "код",
     signedBy: "Подписал",
     signedAt: "Время подписи",
   },
 };
+
+/**
+ * College time written as on the PDF ("01.12.2026, 18:25"), wherever the reader is.
+ * The ru-RU format is used for both languages: browsers do not all know a Kyrgyz one.
+ */
+function formatCollegeTime(value) {
+  return new Date(value).toLocaleString("ru-RU", {
+    timeZone: "Asia/Bishkek",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 /** Public page opened by the QR code of an official PDF; no sign-in needed. */
 export function VerifyPage() {
@@ -88,17 +107,16 @@ export function VerifyPage() {
         [copy.documentTitle, document.documentTitle],
         [copy.type, translateRequestType(document.type, language)],
         [copy.author, document.author],
+        [
+          copy.authorSigned,
+          document.authorCode && document.authorSignedAt
+            ? `${formatCollegeTime(document.authorSignedAt)} · ${copy.code} ${document.authorCode}`
+            : "",
+        ],
         [copy.signedBy, document.signedBy],
-        // College time, the same as on the PDF, wherever the reader is.
         [
           copy.signedAt,
-          document.signedAt
-            ? new Date(document.signedAt).toLocaleString(getLocale(language), {
-                timeZone: "Asia/Bishkek",
-                dateStyle: "short",
-                timeStyle: "short",
-              })
-            : "",
+          document.signedAt ? formatCollegeTime(document.signedAt) : "",
         ],
       ].filter(([, value]) => value)
     : [];
