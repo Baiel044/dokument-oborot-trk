@@ -7,6 +7,7 @@ const {
   formatNumberAndDate,
   formatPeriod,
   buildAddressLines,
+  formatLetterDate,
 } = require("../src/utils/requestLetter");
 
 test("dative suffix follows Kyrgyz vowel harmony and the last sound", () => {
@@ -42,9 +43,11 @@ test("heading depends on the request type", () => {
   assert.equal(getRequestHeading(undefined), "АРЫЗ");
 });
 
-test("number and date share one line, the date in college time", () => {
-  assert.equal(formatNumberAndDate("№1/12", "2026-11-25T20:30:00.000Z"), "№ 1/12 · 26.11.2026");
-  assert.equal(formatNumberAndDate("", "2026-11-25T05:00:00.000Z"), "25.11.2026");
+test("date comes first with the -ж. suffix, then the number, in college time", () => {
+  assert.equal(formatNumberAndDate("№1/12", "2026-11-25T20:30:00.000Z"), "26.11.2026-ж. № 1/12");
+  assert.equal(formatNumberAndDate("", "2026-11-25T05:00:00.000Z"), "25.11.2026-ж.");
+  assert.equal(formatLetterDate("2026-11-25T20:30:00.000Z"), "26.11.2026-ж.");
+  assert.equal(formatLetterDate(""), "");
 });
 
 test("period uses day.month.year and shows one day once", () => {
@@ -59,17 +62,25 @@ test("address block names the director and the author", () => {
       director: { fullName: "Дуйшенов Канат Райымбекович" },
       author: { fullName: "Бактыбек уулу Байэл", position: "Информатика мугалими" },
     }),
-    ["ТАКтын директору", "К.Р. Дуйшеновго", "Информатика мугалими", "Б. Бактыбек уулунан"]
+    ["Таш-Көмүр аймактык колледжинин директору", "К.Р. Дуйшеновго", "", "информатика мугалими", "Б. Бактыбек уулунан"]
   );
   assert.deepEqual(
     buildAddressLines({
       director: { fullName: "Канат Райымбекович Дуйшенов" },
       author: { fullName: "Байэл Бактыбек уулу", position: "компьютердик технологиянын адиси" },
     }),
-    ["ТАКтын директору", "К.Р. Дуйшеновго", "компьютердик технологиянын адиси", "Б. Бактыбек уулунан"]
+    ["Таш-Көмүр аймактык колледжинин директору", "К.Р. Дуйшеновго", "", "компьютердик технологиянын адиси", "Б. Бактыбек уулунан"]
   );
   assert.deepEqual(
     buildAddressLines({ director: null, author: { fullName: "Асанова Канышай Бабатаевна" } }),
-    ["ТАКтын директоруна", "К.Б. Асановадан"]
+    ["Таш-Көмүр аймактык колледжинин директоруна", "", "К.Б. Асановадан"]
   );
+});
+
+test("a position keeps its abbreviations but starts with a small letter", () => {
+  const lines = (position) =>
+    buildAddressLines({ director: null, author: { fullName: "Асанова Канышай Бабатаевна", position } });
+  assert.equal(lines("Окутуучу")[2], "окутуучу");
+  assert.equal(lines("IT адиси")[2], "IT адиси");
+  assert.equal(lines("ТАКтын окутуучусу")[2], "ТАКтын окутуучусу");
 });

@@ -65,13 +65,18 @@ function getRequestHeading(type) {
   return REQUEST_HEADINGS[String(type || "").trim()] || DEFAULT_HEADING;
 }
 
-/** "№1/12" and the creation time → "№ 1/12 · 25.11.2026". */
+/** The creation time → "25.11.2026-ж." in college time, as Kyrgyz letters write dates. */
+function formatLetterDate(createdAt) {
+  if (!createdAt) {
+    return "";
+  }
+  return `${new Date(createdAt).toLocaleDateString("ru-RU", { timeZone: COLLEGE_TIME_ZONE })}-ж.`;
+}
+
+/** "№1/12" and the creation time → "25.11.2026-ж. № 1/12". */
 function formatNumberAndDate(documentNumber, createdAt) {
-  const date = createdAt
-    ? new Date(createdAt).toLocaleDateString("ru-RU", { timeZone: COLLEGE_TIME_ZONE })
-    : "";
   const number = String(documentNumber || "").trim().replace(/^№\s*/, "№ ");
-  return [number, date].filter(Boolean).join(" · ");
+  return [formatLetterDate(createdAt), number].filter(Boolean).join(" ");
 }
 
 /** "2026-11-25", "2026-11-27" → "25.11.2026 – 27.11.2026"; one day is shown once. */
@@ -82,19 +87,29 @@ function formatPeriod(startDate, endDate) {
   return !end || end === start ? start : `${start} – ${end}`;
 }
 
-/** Right-hand block under the letterhead: to the director, from the author. */
+const COLLEGE_DIRECTOR = "Таш-Көмүр аймактык колледжинин директору";
+
+/** "Окутуучу" → "окутуучу" in the middle of the address; "IT адиси" and "ТАКтын ..." stay as typed. */
+function lowerFirstLetter(text) {
+  const value = String(text || "").trim();
+  return /^\p{Lu}\p{Ll}/u.test(value) ? value[0].toLocaleLowerCase("ky") + value.slice(1) : value;
+}
+
+/** Right-hand block under the letterhead: to the director, an empty line, then from the author. */
 function buildAddressLines({ director, author }) {
   const directorName = formatSignerName(director?.fullName);
   const authorName = formatSignerName(author?.fullName);
   return [
-    ...(directorName ? ["ТАКтын директору", toDative(directorName)] : ["ТАКтын директоруна"]),
-    ...(author?.position ? [String(author.position).trim()] : []),
+    ...(directorName ? [COLLEGE_DIRECTOR, toDative(directorName)] : [`${COLLEGE_DIRECTOR}на`]),
+    "",
+    ...(author?.position ? [lowerFirstLetter(author.position)] : []),
     ...(authorName ? [toAblative(authorName)] : []),
   ];
 }
 
 module.exports = {
   buildAddressLines,
+  formatLetterDate,
   formatNumberAndDate,
   formatPeriod,
   getRequestHeading,
