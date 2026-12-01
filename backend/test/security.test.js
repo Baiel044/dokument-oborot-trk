@@ -455,6 +455,8 @@ test("the QR check page confirms a signed request without signing in", async () 
   assert.equal(check.data.document.heading, "КЫЗМАТТЫК КАТ");
   assert.ok(check.data.document.documentNumber);
   assert.equal(check.data.document.email, undefined, "no contact details are shown");
+  assert.match(check.data.document.authorCode, /^[0-9A-F]{8}$/, "the author's electronic signature is confirmed too");
+  assert.ok(check.data.document.authorSignedAt);
 
   assert.equal((await call("GET", "/api/verify/0000000000000000")).status, 404);
   assert.equal((await call("GET", "/api/verify/not-a-code")).status, 404);

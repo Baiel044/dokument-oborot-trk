@@ -71,9 +71,10 @@ function formatSignedAt(value) {
 }
 
 /** Draws the framed signature stamp: college logo on the left, "ТАК санарип колтамга" and the signer on the right. */
-async function drawSignatureStamp({ pdfDoc, page, font, toPdfText, x, topY, maxWidth, signerName }) {
-  const textX = x + PADDING + LOGO_SIZE + PADDING;
-  const maxTextWidth = maxWidth - (textX - x) - PADDING;
+/** Draws the stamp from `x`, or ending at `right` when that is given. */
+async function drawSignatureStamp({ pdfDoc, page, font, toPdfText, x, right, topY, maxWidth, signerName }) {
+  const textOffset = PADDING + LOGO_SIZE + PADDING;
+  const maxTextWidth = maxWidth - textOffset - PADDING;
   const lines = [
     ...STAMP_LINES.map((line) => ({ text: toPdfText(line), size: TEXT_FONT_SIZE })),
     { text: toPdfText(formatSignerName(signerName)), size: NAME_FONT_SIZE },
@@ -83,7 +84,11 @@ async function drawSignatureStamp({ pdfDoc, page, font, toPdfText, x, topY, maxW
   });
 
   const textWidth = Math.max(...lines.map((line) => font.widthOfTextAtSize(line.text, line.size)));
-  const width = Math.min(maxWidth, textX - x + textWidth + PADDING);
+  const width = Math.min(maxWidth, textOffset + textWidth + PADDING);
+  if (right !== undefined) {
+    x = right - width;
+  }
+  const textX = x + textOffset;
 
   page.drawRectangle({
     x,

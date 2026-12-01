@@ -1,6 +1,6 @@
 const { PUBLIC_SITE_URL } = require("./config");
 const { formatFullName, formatSignerName } = require("./signatureStamp");
-const { getRequestHeading } = require("./requestLetter");
+const { buildAuthorSignature, getRequestHeading } = require("./requestLetter");
 
 const CODE_PATTERN = /^[0-9A-F]{16}$/;
 
@@ -25,6 +25,7 @@ function findSignedDocument(db, rawCode) {
   }
 
   const author = db.users.find((user) => user.id === request.userId);
+  const authorSignature = buildAuthorSignature(request);
   return {
     signatureCode: code,
     documentNumber: request.officialDocument?.documentNumber || request.documentNumber || "",
@@ -32,6 +33,8 @@ function findSignedDocument(db, rawCode) {
     type: request.type,
     documentTitle: request.documentTitle,
     author: formatSignerName(author?.fullName),
+    authorSignedAt: authorSignature?.signedAt || null,
+    authorCode: authorSignature?.code || "",
     signedBy: formatFullName(request.directorSignature.signedBy),
     signedAt: request.directorSignature.signedAt,
     createdAt: request.createdAt,

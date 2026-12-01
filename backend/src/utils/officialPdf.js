@@ -11,13 +11,28 @@ const {
   getLetterheadTemplatePath,
   getTemplateContentBox,
 } = require("./letterhead");
-const { STAMP_HEIGHT, drawSignatureStamp, formatFullName, formatSignedAt } = require("./signatureStamp");
-const { buildAddressLines, formatNumberAndDate, formatPeriod, getRequestHeading } = require("./requestLetter");
+const {
+  STAMP_HEIGHT,
+  drawSignatureStamp,
+  formatFullName,
+  formatSignedAt,
+  formatSignerName,
+} = require("./signatureStamp");
+const {
+  buildAddressLines,
+  buildAuthorSignature,
+  formatLetterDate,
+  formatNumberAndDate,
+  formatPeriod,
+  getRequestHeading,
+} = require("./requestLetter");
 const { getRequestFields } = require("./requestDetails");
 const { amountWithWords, formatMoney } = require("./numberWords");
 const { buildVerificationUrl } = require("./verification");
 
-const PDF_BOTTOM_MARGIN = 50;
+// Leaves room for the footer line and note at the bottom of every page.
+const PDF_BOTTOM_MARGIN = 62;
+const SIGNATURE_BOTTOM_MARGIN = 50;
 
 function buildSafePdfName(title) {
   const safeBaseName = String(title || "official-document")
@@ -167,14 +182,17 @@ async function embedPdfFont(pdfDoc) {
 const TEXT_SIZE = 14;
 const LINE_HEIGHT = 17;
 const QR_GAP = 16;
-const TEXT_COLOR = rgb(0.06, 0.1, 0.2);
-const LABEL_COLOR = rgb(0.2, 0.3, 0.45);
-const MUTED_COLOR = rgb(0.31, 0.39, 0.54);
-const APPROVED_COLOR = rgb(0.05, 0.42, 0.26);
+// Official letters are printed in black; only the stamp and the QR code stand out.
+const TEXT_COLOR = rgb(0, 0, 0);
+const MUTED_COLOR = rgb(0.3, 0.3, 0.3);
+const SMALL_SIZE = 11;
+const FOOTER_SIZE = 9;
+const FOOTER_Y = 30;
+const PARAGRAPH_INDENT = 36;
 
 // Spacing of the usual layout and of the tighter one used when the stamp would end up alone on a page.
-const REGULAR_LAYOUT = { labelGap: 2, paragraphGap: 8, addressGap: 14, headingGap: 22, cellPadding: 5 };
-const COMPACT_LAYOUT = { labelGap: 0, paragraphGap: 3, addressGap: 8, headingGap: 14, cellPadding: 3 };
+const REGULAR_LAYOUT = { labelGap: 2, paragraphGap: 8, addressGap: 14, headingGap: 22, cellPadding: 5, tableGap: 18, stampGap: 16 };
+const COMPACT_LAYOUT = { labelGap: 0, paragraphGap: 3, addressGap: 8, headingGap: 14, cellPadding: 3, tableGap: 14, stampGap: 12 };
 
 /** Liberation Serif has the same letter widths as Times New Roman and is free to ship with the code. */
 async function embedLetterFonts(pdfDoc) {
@@ -218,6 +236,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   const contentWidth = contentBox.right - contentBox.left;
   const pageStartY = contentBox.startY;
   let cursorY = pageStartY;
+  let bottomMargin = PDF_BOTTOM_MARGIN;
 
   if (!templatePdf && fs.existsSync(LETTERHEAD_IMAGE)) {
     const letterheadImage = await pdfDoc.embedPng(fs.readFileSync(LETTERHEAD_IMAGE));
@@ -254,7 +273,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   }
 
   async function ensureSpace(height) {
-    if (cursorY - height > PDF_BOTTOM_MARGIN) {
+    if (cursorY - height > bottomMargin) {
       return;
     }
 
@@ -263,45 +282,89 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     drawFallbackFrame();
   }
 
-  async function drawLines(lines, { color = TEXT_COLOR, gap = 0, x = margin, lineFont = font } = {}) {
+  async function drawLines(lines, { color = TEXT_COLOR, gap = 0, x = margin, lineFont = font, size = TEXT_SIZE } = {}) {
+    const lineHeight = size === TEXT_SIZE ? LINE_HEIGHT : Math.round(size * 1.3);
     for (const line of lines) {
-      await ensureSpace(LINE_HEIGHT + 4);
-      page.drawText(toPdfText(line), { x, y: cursorY, size: TEXT_SIZE, font: lineFont, color });
-      cursorY -= LINE_HEIGHT + gap;
+      await ensureSpace(lineHeight + 4);
+      page.drawText(toPdfText(line), { x, y: cursorY, size, font: lineFont, color });
+      cursorY -= lineHeight + gap;
     }
   }
 
-  function wrap(text, width = contentWidth, lineFont = font) {
-    return wrapText(toPdfText(text), lineFont, TEXT_SIZE, width);
+  function wrap(text, width = contentWidth, lineFont = font, size = TEXT_SIZE) {
+    return wrapText(toPdfText(text), lineFont, size, width);
   }
 
-  /** Label and value; nothing is printed when the value is empty. */
-  async function drawParagraph(label, value) {
+  /** Splits text so that the first line can be narrower than the rest (indent or a label before it). */
+  function wrapWithFirstWidth(text, firstWidth, width = contentWidth) {
+    const [first = "", ...restWords] = String(text || "").split(/\s+/).filter(Boolean).reduce(
+      (lines, word) => {
+        const current = lines[lines.length - 1];
+        const limit = lines.length === 1 ? firstWidth : width;
+        const candidate = current ? `${current} ${word}` : word;
+        if (!current || font.widthOfTextAtSize(toPdfText(candidate), TEXT_SIZE) <= limit) {
+          lines[lines.length - 1] = candidate;
+        } else {
+          lines.push(word);
+        }
+        return lines;
+      },
+      [""]
+    );
+    return [first, ...restWords].map(toPdfText);
+  }
+
+  /** The letter text: paragraphs with an indented first line, as on a typed letter. */
+  async function drawBody(text) {
+    const paragraphs = String(text || "").split(/\n+/).map((item) => item.trim()).filter(Boolean);
+    for (const paragraph of paragraphs) {
+      const lines = wrapWithFirstWidth(paragraph, contentWidth - PARAGRAPH_INDENT);
+      for (const [index, line] of lines.entries()) {
+        await ensureSpace(LINE_HEIGHT + 4);
+        page.drawText(line, { x: margin + (index === 0 ? PARAGRAPH_INDENT : 0), y: cursorY, size: TEXT_SIZE, font, color: TEXT_COLOR });
+        cursorY -= LINE_HEIGHT + layout.labelGap;
+      }
+      cursorY -= layout.paragraphGap;
+    }
+  }
+
+  /** "Мөөнөтү: 01.12.2026 – 03.12.2026" with the label in bold; nothing is printed for an empty value. */
+  async function drawField(label, value) {
     if (!String(value ?? "").trim()) {
       return;
     }
-    const lines = wrap(value);
-    // A label is never left at the bottom of a page without its value.
-    await ensureSpace((LINE_HEIGHT + layout.labelGap) * (1 + Math.min(lines.length, 4)) + 4);
-    await drawLines([label], { color: LABEL_COLOR, gap: layout.labelGap });
-    await drawLines(lines, { gap: layout.labelGap });
-    cursorY -= layout.paragraphGap;
+    const labelText = toPdfText(`${label}: `);
+    const labelWidth = bold.widthOfTextAtSize(labelText, TEXT_SIZE);
+    const lines = wrapWithFirstWidth(value, contentWidth - labelWidth);
+    await ensureSpace((LINE_HEIGHT + layout.labelGap) * Math.min(lines.length, 3) + 4);
+    page.drawText(labelText, { x: margin, y: cursorY, size: TEXT_SIZE, font: bold, color: TEXT_COLOR });
+    for (const [index, line] of lines.entries()) {
+      await ensureSpace(LINE_HEIGHT + 4);
+      page.drawText(line, { x: margin + (index === 0 ? labelWidth : 0), y: cursorY, size: TEXT_SIZE, font, color: TEXT_COLOR });
+      cursorY -= LINE_HEIGHT + layout.labelGap;
+    }
   }
 
-  /** "Чечими: ✓ Макулдашылды", with the director's comment after it when there is one. */
+  /**
+   * One line closing the letter: on the right the author's electronic signature (they signed by
+   * sending the request from their own account), on the left when they signed and its code.
+   */
+  async function drawAuthorSignature(date, name, signature) {
+    await ensureSpace(LINE_HEIGHT * 3);
+    cursorY -= LINE_HEIGHT;
+    const right = margin + contentWidth;
+    const signedLine = toPdfText(`Электрондук кол койду: ${name}`);
+    const when = signature ? toPdfText(`${formatSignedAt(signature.signedAt)} · код ${signature.code}`) : toPdfText(date);
+    const whenSize = signature ? SMALL_SIZE : TEXT_SIZE;
+    page.drawText(when, { x: margin, y: cursorY, size: whenSize, font, color: signature ? MUTED_COLOR : TEXT_COLOR });
+    page.drawText(signedLine, { x: right - font.widthOfTextAtSize(signedLine, TEXT_SIZE), y: cursorY, size: TEXT_SIZE, font, color: TEXT_COLOR });
+    cursorY -= LINE_HEIGHT + layout.paragraphGap * 2;
+  }
+
+  /** "Чечими: Макулдашылды." followed by the director's comment. */
   async function drawDecision(comment) {
-    await ensureSpace(LINE_HEIGHT * 2 + 4);
-    await drawLines(["Чечими / Решение"], { color: LABEL_COLOR, gap: layout.labelGap });
-    await ensureSpace(LINE_HEIGHT + 4);
-    // PDF fonts have no check-mark glyph, so the mark is drawn.
-    const markY = cursorY + 4;
-    page.drawLine({ start: { x: margin, y: markY }, end: { x: margin + 4, y: markY - 4 }, thickness: 2, color: APPROVED_COLOR });
-    page.drawLine({ start: { x: margin + 4, y: markY - 4 }, end: { x: margin + 12, y: markY + 6 }, thickness: 2, color: APPROVED_COLOR });
-    page.drawText(toPdfText("Макулдашылды"), { x: margin + 18, y: cursorY, size: TEXT_SIZE, font: bold, color: APPROVED_COLOR });
-    cursorY -= LINE_HEIGHT + layout.labelGap;
-    if (String(comment || "").trim()) {
-      await drawLines(wrap(comment), { gap: layout.labelGap });
-    }
+    const text = ["Макулдашылды.", String(comment || "").trim()].filter(Boolean).join(" ");
+    await drawField("Чечими", text);
     cursorY -= layout.paragraphGap;
   }
 
@@ -309,7 +372,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   async function drawItemsTable(items, total) {
     const padding = layout.cellPadding;
     const widths = [30, contentWidth - 30 - 72 - 92 - 104, 72, 92, 104];
-    const lineColor = rgb(0.62, 0.68, 0.78);
+    const lineColor = rgb(0.45, 0.45, 0.45);
 
     async function drawRow(cells, { header = false, align = [] } = {}) {
       const wrapped = cells.map((cell, index) => wrap(cell, widths[index] - padding * 2));
@@ -324,17 +387,18 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
           height,
           borderWidth: 0.75,
           borderColor: lineColor,
-          color: header ? rgb(0.94, 0.96, 0.99) : undefined,
+          color: header ? rgb(0.93, 0.93, 0.93) : undefined,
         });
         lines.forEach((line, lineIndex) => {
-          const lineWidth = font.widthOfTextAtSize(line, TEXT_SIZE);
+          const cellFont = header ? bold : font;
+          const lineWidth = cellFont.widthOfTextAtSize(line, TEXT_SIZE);
           const textX = align[index] === "right" ? x + widths[index] - padding - lineWidth : x + padding;
           page.drawText(line, {
             x: textX,
             y: cursorY - padding - TEXT_SIZE - lineIndex * LINE_HEIGHT + 3,
             size: TEXT_SIZE,
-            font,
-            color: header ? LABEL_COLOR : TEXT_COLOR,
+            font: cellFont,
+            color: TEXT_COLOR,
           });
         });
         x += widths[index];
@@ -342,8 +406,8 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
       cursorY -= height;
     }
 
-    await drawLines(["Буюмдар / Товары"], { color: LABEL_COLOR, gap: 4 });
-    await drawRow(["№", "Аталышы / Наименование", "Саны / Кол-во", "Баасы / Цена", "Жалпы / Сумма"], {
+    await drawLines(["Сатып алынуучу буюмдар:"], { lineFont: bold, gap: 4 });
+    await drawRow(["№", "Аталышы", "Саны", "Баасы", "Жалпы"], {
       header: true,
     });
     const align = ["left", "left", "right", "right", "right"];
@@ -366,12 +430,12 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     await ensureSpace(height + 4);
     page.drawRectangle({ x: margin, y: cursorY - height, width: totalWidth, height, borderWidth: 0.75, borderColor: lineColor });
     page.drawRectangle({ x: margin + totalWidth, y: cursorY - height, width: widths[4], height, borderWidth: 0.75, borderColor: lineColor });
-    const label = toPdfText("Жалпы сумма / Итого");
+    const label = toPdfText("Жалпы сумма");
     const totalText = toPdfText(formatMoney(total));
     const textY = cursorY - padding - TEXT_SIZE + 3;
     page.drawText(label, { x: margin + totalWidth - padding - bold.widthOfTextAtSize(label, TEXT_SIZE), y: textY, size: TEXT_SIZE, font: bold, color: TEXT_COLOR });
     page.drawText(totalText, { x: margin + contentWidth - padding - bold.widthOfTextAtSize(totalText, TEXT_SIZE), y: textY, size: TEXT_SIZE, font: bold, color: TEXT_COLOR });
-    cursorY -= height + 12;
+    cursorY -= height + layout.tableGap;
   }
 
   /** QR code with the public check page of this document, drawn as vector squares. */
@@ -393,29 +457,57 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     }
   }
 
+  /** QR code and the check link on the left, the director's stamp on the right, the signature details below. */
   async function drawStamp(signerName, verificationUrl, details) {
-    await ensureSpace(STAMP_HEIGHT + LINE_HEIGHT * 2 + 12);
-    const topY = cursorY + 10;
-    const stamp = await drawSignatureStamp({
+    const detailLines = wrap(details, contentWidth, font, SMALL_SIZE);
+    // The stamp starts slightly above the cursor; below it come the gap and the signature details.
+    await ensureSpace(STAMP_HEIGHT - 6 + layout.stampGap + Math.round(SMALL_SIZE * 1.3) * detailLines.length);
+    const topY = cursorY + 6;
+    drawQrCode(verificationUrl, margin, topY, STAMP_HEIGHT);
+    const captionX = margin + STAMP_HEIGHT + 10;
+    const captionWidth = contentWidth * 0.5 - STAMP_HEIGHT - 10;
+    const caption = [
+      ...wrap("Документтин чындыгын QR же шилтеме аркылуу текшериңиз:", captionWidth, font, SMALL_SIZE),
+      toPdfText(verificationUrl.replace(/^https?:\/\//, "")),
+    ];
+    caption.forEach((line, index) => {
+      page.drawText(line, { x: captionX, y: topY - 12 - index * 14, size: SMALL_SIZE, font, color: MUTED_COLOR });
+    });
+    await drawSignatureStamp({
       pdfDoc,
       page,
       font,
       toPdfText,
-      x: margin,
+      right: margin + contentWidth,
       topY,
-      maxWidth: contentWidth - STAMP_HEIGHT - QR_GAP * 2 - 120,
+      maxWidth: contentWidth * 0.45,
       signerName,
     });
-    const qrX = margin + stamp.width + QR_GAP;
-    drawQrCode(verificationUrl, qrX, topY, STAMP_HEIGHT);
-    const captionX = qrX + STAMP_HEIGHT + 10;
-    const caption = wrap("QR аркылуу документтин чындыгын текшериңиз", margin + contentWidth - captionX);
-    caption.forEach((line, index) => {
-      page.drawText(line, { x: captionX, y: topY - 16 - index * LINE_HEIGHT, size: TEXT_SIZE, font, color: MUTED_COLOR });
+    cursorY = topY - STAMP_HEIGHT - layout.stampGap;
+    await drawLines(detailLines, { color: MUTED_COLOR, size: SMALL_SIZE });
+  }
+
+  /** A thin line and a small note at the bottom of every page: the signature code and the page number. */
+  function drawFooters(code) {
+    const pages = pdfDoc.getPages();
+    const note = toPdfText(`Документ автоматтык түрдө түзүлгөн жана расмий статуска ээ. ЭЦП ${code}`);
+    pages.forEach((item, index) => {
+      item.drawLine({
+        start: { x: margin, y: FOOTER_Y + 12 },
+        end: { x: margin + contentWidth, y: FOOTER_Y + 12 },
+        thickness: 0.5,
+        color: rgb(0.6, 0.6, 0.6),
+      });
+      item.drawText(note, { x: margin, y: FOOTER_Y, size: FOOTER_SIZE, font, color: MUTED_COLOR });
+      const pageText = toPdfText(`${index + 1}/${pages.length}-бет`);
+      item.drawText(pageText, {
+        x: margin + contentWidth - font.widthOfTextAtSize(pageText, FOOTER_SIZE),
+        y: FOOTER_Y,
+        size: FOOTER_SIZE,
+        font,
+        color: MUTED_COLOR,
+      });
     });
-    cursorY = topY - STAMP_HEIGHT - LINE_HEIGHT;
-    await drawLines(wrap(details), { color: MUTED_COLOR });
-    cursorY -= 4;
   }
 
   // Right-hand block: "ТАКтын директору ...го" and the author "...дан".
@@ -456,50 +548,64 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   }
 
   await drawAddressBlock(buildAddressLines({ director: addressee, author }));
-  await ensureSpace(LINE_HEIGHT * 3);
-  drawCentered(getRequestHeading(request.type), bold);
+  await ensureSpace(LINE_HEIGHT * 4);
+  const heading = getRequestHeading(request.type);
+  drawCentered(heading, bold);
   drawCentered(formatNumberAndDate(request.documentNumber, request.createdAt), font, MUTED_COLOR);
+  // The title is printed only when it says more than the heading and the type already do.
+  const title = String(request.documentTitle || "").trim();
+  const sameAsType = [request.type, heading].some((item) => String(item || "").trim().toLowerCase() === title.toLowerCase());
+  if (title && !sameAsType) {
+    for (const line of wrap(title, contentWidth * 0.8, bold)) {
+      drawCentered(line, bold);
+    }
+  }
   cursorY -= layout.headingGap;
 
-  await drawParagraph("Документтин аталышы / Название документа", request.documentTitle);
-  await drawParagraph("Кайрылуунун түрү / Тип обращения", request.type);
+  await drawBody(request.reason);
   const fields = getRequestFields(request.type);
   if (fields.includes("student")) {
-    await drawParagraph("Тайпа / Группа", request.studentGroup);
-    await drawParagraph("Студент / Студент", request.studentName);
-    await drawParagraph("Себеби / Причина", request.studentReason);
+    await drawField("Тайпа", request.studentGroup);
+    await drawField("Студент", request.studentName);
+    await drawField("Себеби", request.studentReason);
   }
   if (fields.includes("period") && request.startDate) {
-    await drawParagraph("Мөөнөтү / Период", formatPeriod(request.startDate, request.endDate));
+    await drawField("Мөөнөтү", formatPeriod(request.startDate, request.endDate));
   }
   if (fields.includes("period") && !fields.includes("student")) {
-    await drawParagraph("Жок болгон убакыт / Время отсутствия", request.absenceTime);
+    await drawField("Убактысы", request.absenceTime);
   }
   if (fields.includes("trip")) {
-    await drawParagraph("Кайда барат / Место назначения", request.destination);
-    await drawParagraph("Максаты / Цель", request.purpose);
+    await drawField("Кайда барат", request.destination);
+    await drawField("Максаты", request.purpose);
   }
-  await drawParagraph("Кайрылуунун мазмуну / Суть обращения", request.reason);
   if (fields.includes("items") && request.items?.length) {
+    cursorY -= 4;
     await drawItemsTable(request.items, request.amount);
   }
   if (fields.includes("amount") && typeof request.amount === "number") {
-    await drawParagraph("Сумма / Сумма", amountWithWords(request.amount));
+    await drawField("Сумма", amountWithWords(request.amount));
   }
-  await drawParagraph("Автордун комментарийи / Комментарий автора", request.comment);
+  await drawField("Кошумча маалымат", request.comment);
+  await drawAuthorSignature(
+    formatLetterDate(request.createdAt),
+    formatSignerName(author?.fullName),
+    buildAuthorSignature(request)
+  );
 
-  // Decision, stamp, QR code and the closing line stay together on one page.
+  // Decision, stamp and QR code stay together on one page.
   const signatureDetails = `Кол койгон: ${formatFullName(director.fullName)}. ЭЦП ${signatureCode}, ${formatSignedAt(
     request.updatedAt || request.createdAt
   )}`;
-  const closingLine = "Документ автоматтык түрдө түзүлгөн жана расмий статуска ээ.";
-  const commentLines = String(request.directorComment || "").trim() ? wrap(request.directorComment).length : 0;
+  const decisionText = ["Макулдашылды.", String(request.directorComment || "").trim()].filter(Boolean).join(" ");
   const signatureBlockHeight =
-    (LINE_HEIGHT + layout.labelGap) * (2 + commentLines) +
+    (LINE_HEIGHT + layout.labelGap) * wrap(`Чечими: ${decisionText}`).length +
     layout.paragraphGap +
     STAMP_HEIGHT +
-    LINE_HEIGHT * (1 + wrap(signatureDetails).length + 1) +
-    20;
+    Math.round(SMALL_SIZE * 1.3) * wrap(signatureDetails, contentWidth, font, SMALL_SIZE).length +
+    layout.stampGap;
+  // The signature block may come down to just above the footer line.
+  bottomMargin = SIGNATURE_BOTTOM_MARGIN;
   const pagesBefore = pdfDoc.getPageCount();
   await ensureSpace(signatureBlockHeight);
   const stampOnNewPage = pdfDoc.getPageCount() > pagesBefore;
@@ -507,7 +613,7 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
   // An official PDF is issued only when the director approves, so the decision is always "approved".
   await drawDecision(request.directorComment);
   await drawStamp(director.fullName, buildVerificationUrl(signatureCode), signatureDetails);
-  await drawLines([closingLine], { color: APPROVED_COLOR });
+  drawFooters(signatureCode);
 
   return { pdfDoc, signatureCode, stampOnNewPage };
 }

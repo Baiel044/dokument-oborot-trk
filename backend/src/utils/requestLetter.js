@@ -1,4 +1,8 @@
+const crypto = require("crypto");
 const { COLLEGE_TIME_ZONE, formatSignerName } = require("./signatureStamp");
+
+// Status of a request the author has sent to the director.
+const SENT_TO_DIRECTOR = "Директор карап жатат";
 
 // Kyrgyz suffix vowel by the last vowel of the word: back а/о, front е/ө.
 const SUFFIX_VOWEL = {
@@ -65,13 +69,18 @@ function getRequestHeading(type) {
   return REQUEST_HEADINGS[String(type || "").trim()] || DEFAULT_HEADING;
 }
 
-/** "№1/12" and the creation time → "№ 1/12 · 25.11.2026". */
+/** The creation time → "25.11.2026-ж." in college time, as Kyrgyz letters write dates. */
+function formatLetterDate(createdAt) {
+  if (!createdAt) {
+    return "";
+  }
+  return `${new Date(createdAt).toLocaleDateString("ru-RU", { timeZone: COLLEGE_TIME_ZONE })}-ж.`;
+}
+
+/** "№1/12" and the creation time → "25.11.2026-ж. № 1/12". */
 function formatNumberAndDate(documentNumber, createdAt) {
-  const date = createdAt
-    ? new Date(createdAt).toLocaleDateString("ru-RU", { timeZone: COLLEGE_TIME_ZONE })
-    : "";
   const number = String(documentNumber || "").trim().replace(/^№\s*/, "№ ");
-  return [number, date].filter(Boolean).join(" · ");
+  return [formatLetterDate(createdAt), number].filter(Boolean).join(" ");
 }
 
 /** "2026-11-25", "2026-11-27" → "25.11.2026 – 27.11.2026"; one day is shown once. */
@@ -82,19 +91,55 @@ function formatPeriod(startDate, endDate) {
   return !end || end === start ? start : `${start} – ${end}`;
 }
 
-/** Right-hand block under the letterhead: to the director, from the author. */
+const COLLEGE_DIRECTOR = "Таш-Көмүр аймактык колледжинин директору";
+
+/** "Окутуучу" → "окутуучу" in the middle of the address; "IT адиси" and "ТАКтын ..." stay as typed. */
+function lowerFirstLetter(text) {
+  const value = String(text || "").trim();
+  return /^\p{Lu}\p{Ll}/u.test(value) ? value[0].toLocaleLowerCase("ky") + value.slice(1) : value;
+}
+
+/** Right-hand block under the letterhead: to the director, an empty line, then from the author. */
 function buildAddressLines({ director, author }) {
   const directorName = formatSignerName(director?.fullName);
   const authorName = formatSignerName(author?.fullName);
   return [
-    ...(directorName ? ["ТАКтын директору", toDative(directorName)] : ["ТАКтын директоруна"]),
-    ...(author?.position ? [String(author.position).trim()] : []),
+    ...(directorName ? [COLLEGE_DIRECTOR, toDative(directorName)] : [`${COLLEGE_DIRECTOR}на`]),
+    "",
+    ...(author?.position ? [lowerFirstLetter(author.position)] : []),
     ...(authorName ? [toAblative(authorName)] : []),
   ];
 }
 
+/**
+ * The author's electronic signature: signing in and sending the request is the signature.
+ * Its time is the latest send to the director (a returned request is signed again when resent),
+ * and its code is derived from the request, the author and that time, so it never changes.
+ */
+function buildAuthorSignature(request) {
+  if (!request?.id || !request?.userId) {
+    return null;
+  }
+  const sends = (request.routeHistory || []).filter(
+    (step) => step.actorUserId === request.userId && step.status === SENT_TO_DIRECTOR && step.createdAt
+  );
+  const signedAt = sends.length ? sends[sends.length - 1].createdAt : request.createdAt;
+  if (!signedAt) {
+    return null;
+  }
+  const code = crypto
+    .createHash("sha256")
+    .update(`author|${request.id}|${request.userId}|${signedAt}`)
+    .digest("hex")
+    .slice(0, 8)
+    .toUpperCase();
+  return { signedAt, code };
+}
+
 module.exports = {
   buildAddressLines,
+  buildAuthorSignature,
+  formatLetterDate,
   formatNumberAndDate,
   formatPeriod,
   getRequestHeading,
