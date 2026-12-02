@@ -116,7 +116,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 
 ## Интернетке коюлушу (2026-10-07)
 - **Vercel** (frontend): долбоор `dokument-oborot-trk`, команда `ainabi` (Hobby), Root Directory `frontend`, `VITE_API_URL=https://dokument-oborot-trk-production.up.railway.app`.
-- **Railway** (backend): долбоор `humorous-smile`, сервис `dokument-oborot-trk`, Volume `/data` (500 MB), `DATA_DIR=/data/db`, `UPLOAD_DIR=/data/uploads`. Railway'дин 30 күндүк же $5 сыноо мөөнөтү колдонулууда.
+- **Railway** (backend): долбоор `humorous-smile`, сервис `dokument-oborot-trk`, Volume `/data` (5 GB, 2026-12-02де чоңойтулду; Hobby тарифинде эң чоң өлчөм), `DATA_DIR=/data/db`, `UPLOAD_DIR=/data/uploads`. **Hobby** тарифи (2026-11-08ден, айына $5, карта тиркелген). `TELEGRAM_BOT_TOKEN` жана `TELEGRAM_BOT_USERNAME` (`eduflow_trk_bot`) коюлган.
 - **Домен:** `iwin.edu.kg` cctld.kg'де (Азияинфо) катталган, 23.06.2027 чейин төлөнгөн. NS-серверлер `ns1/ns2.vercel-dns.com`, DNS Vercel'де башкарылат. cctld.kg'нин акы төлөнүүчү «Услуга DNS» кызматы (871 сом) керек эмес.
 - `main`'ге push кылынган ар бир өзгөртүү Vercel'де жана Railway'де автоматтык түрдө deploy болот. Railway жаңы npm пакеттерин өзү орнотот.
 
@@ -154,7 +154,8 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] `fix-security-review` боюнча PR ачуу → Merge.
 - [ ] Сайтка `admin` болуп кирип, **Профиль** бөлүмүнөн сырсөздү алмаштыруу.
 - [ ] Railway'деги ашыкча `loving-radiance` долбоорун өчүрүү. `humorous-smile` долбооруна **тийбөө**.
-- [ ] Railway'дин сыноо мөөнөтү (болжол менен 2026-11-06 чейин) бүткөнгө чейин **Hobby** тарифине өтүү, ансыз сайт токтойт.
+- [x] Railway **Hobby** тарифине өтүлдү (2026-11-08).
+- [ ] Volume'дун толушун карап туруу (Hobby'де эң көбү 5 GB). 4 GB'ка жакындаса: backup'тагы `uploads` көчүрмөсүн алып салуу же Pro тарифи.
 - [ ] `iwin.edu.kg` доменин 23.06.2027 чейин cctld.kg'де узартуу.
 - [ ] `/data/db/backups` папкасын маал-маалы менен башка жерге көчүрүп туруу.
 - [ ] Merge'ден кийин production'до бекитилген документтин расмий PDF'ин ачып, кирилл тамгалары туура чыкканын текшерүү.
