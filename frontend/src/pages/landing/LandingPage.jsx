@@ -284,7 +284,7 @@ function DocumentPreview({ preview }) {
       <motion.ol className="landing-route" initial="hidden" animate="visible" variants={stagger(1.2, 0.35)}>
         {preview.steps.map((step, index) => (
           <motion.li
-            key={step}
+            key={index}
             className={index === preview.steps.length - 1 ? "is-done" : ""}
             variants={{
               hidden: { opacity: 0, x: -16 },
@@ -312,8 +312,8 @@ function SectionHead({ title, subtitle }) {
 function CardGrid({ items, className }) {
   return (
     <motion.div className={`landing-grid ${className}`} {...inView} variants={stagger(0, 0.07)}>
-      {items.map(({ icon: Icon, title, text }) => (
-        <motion.article className="landing-card" key={title} variants={fadeUp} whileHover={cardHover}>
+      {items.map(({ icon: Icon, title, text }, index) => (
+        <motion.article className="landing-card" key={index} variants={fadeUp} whileHover={cardHover}>
           <motion.span
             className="landing-card-icon"
             variants={{
@@ -377,7 +377,7 @@ function RolesOrbit({ copy }) {
         <div className="landing-role-dots">
           {roles.map((item, index) => (
             <button
-              key={item.title}
+              key={index}
               type="button"
               className={index === active ? "is-active" : ""}
               aria-label={item.title}
@@ -480,7 +480,7 @@ export function LandingPage() {
               <SectionHead title={copy.howTitle} subtitle={copy.howSubtitle} />
               <motion.ol className="landing-steps" {...inView} variants={stagger(0, 0.25)}>
                 {copy.steps.map(({ title, text }, index) => (
-                  <motion.li key={title} variants={fadeUp}>
+                  <motion.li key={index} variants={fadeUp}>
                     <motion.span
                       className="landing-step-number"
                       variants={{
@@ -518,8 +518,8 @@ export function LandingPage() {
             <div className="landing-container landing-faq-wrap">
               <SectionHead title={copy.faqTitle} />
               <motion.div className="landing-faq" {...inView} variants={stagger(0, 0.06)}>
-                {copy.faq.map(({ q, a }) => (
-                  <motion.details key={q} variants={fadeUp}>
+                {copy.faq.map(({ q, a }, index) => (
+                  <motion.details key={index} variants={fadeUp}>
                     <summary>{q}</summary>
                     <p>{a}</p>
                   </motion.details>
