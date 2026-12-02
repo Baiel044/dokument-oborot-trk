@@ -67,3 +67,29 @@ test("reminders are written as notifications with a text and a link", () => {
   assert.match(reminder.notification.text, /10\.12\.2026/);
   assert.equal(reminder.notification.targetPath, "/documents?document=doc_1");
 });
+
+test("administrators are reminded weekly once a month has passed without a backup download", () => {
+  const { collectBackupReminders } = require("../src/utils/reminders");
+  const db = {
+    users: [
+      { id: "u_admin", roleCode: "ADMIN", status: "active" },
+      { id: "u_old_admin", roleCode: "ADMIN", status: "blocked" },
+      { id: "u_t", roleCode: "TEACHER", status: "active" },
+    ],
+  };
+
+  // The first check only starts counting.
+  assert.deepEqual(collectBackupReminders(db, at("2026-12-01")), []);
+  assert.ok(db.backupStatus.trackingSince);
+  assert.deepEqual(collectBackupReminders(db, at("2026-12-30")), [], "29 days are not a month yet");
+
+  const due = collectBackupReminders(db, at("2026-12-31"));
+  assert.deepEqual(who(due), ["u_admin:backup"]);
+  assert.match(due[0].notification.title, /backup/i);
+  assert.equal(due[0].notification.targetPath, "/admin");
+  assert.deepEqual(collectBackupReminders(db, at("2027-01-06")), [], "not again within a week");
+  assert.deepEqual(who(collectBackupReminders(db, at("2027-01-07"))), ["u_admin:backup"]);
+
+  db.backupStatus.lastDownloadedAt = at("2027-01-08").toISOString();
+  assert.deepEqual(collectBackupReminders(db, at("2027-01-20")), [], "a fresh download stops the reminders");
+});

@@ -5701,3 +5701,33 @@ input[type="radio"] {
   color: var(--color-success-text);
   font-weight: 600;
 }
+
+/* ---------- Backup panel (admin) ---------- */
+.backup-panel.is-overdue {
+  border-color: var(--color-warning-border);
+}
+
+.backup-panel__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.backup-panel__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.backup-panel.is-overdue .backup-panel__status {
+  color: var(--color-warning-text);
+}
+
+.backup-panel__warning {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

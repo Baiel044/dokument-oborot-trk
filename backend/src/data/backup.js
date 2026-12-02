@@ -134,6 +134,7 @@ function scheduleBackups() {
 }
 
 module.exports = {
+  backupDatabase,
   listDatabaseBackups,
   runBackup,
   runBackupIfDue,
