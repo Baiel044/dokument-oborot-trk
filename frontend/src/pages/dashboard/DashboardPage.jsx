@@ -163,7 +163,7 @@ const copyByLanguage = {
     tableNo: "№",
     tableTheme: "Тема",
     tableStatus: "Статус",
-    tableDate: "Дата",
+    tableDate: "Күнү",
     tableAction: "Ачуу",
     myRequests: "Менин арыздарым",
     messages: "Кабарлар",

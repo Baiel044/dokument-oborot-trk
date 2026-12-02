@@ -106,7 +106,7 @@ const copyByLanguage = {
       "nav.profile": "Профиль",
       "nav.users": "Колдонуучулар",
       "nav.reports": "Отчёттор",
-      "nav.admin": "Админ-панель",
+      "nav.admin": "Админ панели",
     },
   },
 };
