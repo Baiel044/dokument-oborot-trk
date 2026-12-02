@@ -4,6 +4,7 @@ const path = require("path");
 const { authenticate } = require("../middleware/auth");
 const { appendAuditLog, readDb } = require("../data/store");
 const { UPLOAD_DIR } = require("../utils/config");
+const { canViewAllArchives } = require("../utils/archive");
 
 const router = express.Router();
 
@@ -15,12 +16,13 @@ function matchesFile(recordFilePath, fileName) {
   return getFileName(recordFilePath) === fileName;
 }
 
+// The leadership and HR read every employee's digital archive, so they may open its files too.
 function canViewRequest(user, request) {
   if (request.userId === user.id) {
     return true;
   }
 
-  if (["ADMIN", "DIRECTOR"].includes(user.roleCode)) {
+  if (canViewAllArchives(user)) {
     return true;
   }
 
@@ -34,7 +36,7 @@ function canViewRequest(user, request) {
 }
 
 function canViewDocument(user, document) {
-  if (["ADMIN", "DIRECTOR"].includes(user.roleCode)) {
+  if (canViewAllArchives(user)) {
     return true;
   }
 
