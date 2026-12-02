@@ -111,47 +111,45 @@ function readableText(value, fallback) {
   return text && !isUnreadableText(text) ? text : fallback;
 }
 
-function readableStatus(status) {
+const STATUS_LABELS = {
+  review: { ky: "Таанышуу үчүн", ru: "Для ознакомления" },
+  execution: { ky: "Аткаруу үчүн", ru: "К исполнению" },
+  approved: { ky: "Бекитилди", ru: "Одобрено" },
+  returned: { ky: "Кайтарылды", ru: "Возвращено" },
+  rejected: { ky: "Четке кагылды", ru: "Отклонено" },
+  completed: { ky: "Аткарылды", ru: "Исполнено" },
+  pending: { ky: "Күтүүдө", ru: "Ожидание" },
+};
+
+const STATUS_TONES = {
+  review: "tag--blue",
+  execution: "tag--blue",
+  approved: "tag--green",
+  completed: "tag--green",
+  returned: "tag--red",
+  rejected: "tag--red",
+  pending: "tag--orange",
+};
+
+/** Reads a stored status (Kyrgyz, Russian or English, old or new wording) as one of the keys above. */
+function statusKey(status) {
   const text = String(status || "").toLowerCase();
+  if (text.includes("ознаком") || text.includes("тааныш")) return "review";
+  if (text.includes("к исполн") || text.includes("execution")) return "execution";
+  if (text.includes("кол кой") || text.includes("одоб") || text.includes("approved")) return "approved";
+  if (text.includes("четке") || text.includes("отклон") || text.includes("reject")) return "rejected";
+  if (text.includes("кайтар") || text.includes("возвра") || text.includes("returned")) return "returned";
+  if (text.includes("исполн") || text.includes("аткар") || text.includes("complete")) return "completed";
+  return "pending";
+}
 
-  if (text.includes("ознаком") || text.includes("тааныш")) {
-    return "Для ознакомления";
-  }
-
-  if (text.includes("к исполн") || text.includes("execution")) {
-    return "К исполнению";
-  }
-
-  if (text.includes("кол кой") || text.includes("одоб") || text.includes("approved")) {
-    return "Одобрено";
-  }
-
-  if (text.includes("кайтар") || text.includes("returned")) {
-    return "Кайтарылды";
-  }
-
-  if (text.includes("четке") || text.includes("reject")) {
-    return "Кайтарылды";
-  }
-
-  if (text.includes("исполн") || text.includes("аткар") || text.includes("complete")) {
-    return "Исполнено";
-  }
-
-  if (text.includes("директор")) {
-    return "Ожидание";
-  }
-
-  return "Ожидание";
+function readableStatus(status, language) {
+  const labels = STATUS_LABELS[statusKey(status)];
+  return labels[language] || labels.ky;
 }
 
 function statusToneClass(status) {
-  const label = readableStatus(status);
-  if (label.includes("Р»РЅРµРЅРѕ") || label.includes("С‚РєР°СЂ")) return "tag--gray";
-  if (label === "Одобрено" || label === "Исполнено") return "tag--green";
-  if (label === "Для ознакомления" || label === "К исполнению") return "tag--blue";
-  if (label === "Кайтарылды") return "tag--red";
-  return "tag--orange";
+  return STATUS_TONES[statusKey(status)];
 }
 
 function formatShortDate(value, language) {
@@ -273,14 +271,14 @@ export function RequestsPage() {
           tableTitle: "Тема",
           tableAuthor: "Автор",
           tableStatus: "Статус",
-          tableDate: "Дата",
+          tableDate: "Күнү",
           tableRecipient: "Дарек",
           detailsCrumb: "Арыздар / Деталдар",
           defaultTitle: "Өргүү боюнча арыз",
           defaultReason: "Мен 2026-жылдын 20-майынан 30-майына чейин жеке себептер менен жумушка чыкпай турганымды билдирем.",
           author: "Автор:",
           role: "Ролу:",
-          date: "Дата:",
+          date: "Күнү:",
           recipientTo: "Кимге:",
           teacher: "Окутуучу",
           routeTitle: "Документтин маршруту",
@@ -307,7 +305,7 @@ export function RequestsPage() {
         }
       : {
           routeHistory: "Маршрут тарыхы",
-          date: "Дата",
+          date: "Күнү",
           comment: "Комментарий",
           signature: "Кол тамга",
           signatureCode: "ЭЦП коду",
@@ -976,7 +974,7 @@ export function RequestsPage() {
                   </div>
                   <span className="request-detail-card__tags">
                     <DeadlineBadge dueDate={item.dueDate} state={item.deadlineState} />
-                    <span className={`tag ${statusClass}`}>{readableStatus(item.status)}</span>
+                    <span className={`tag ${statusClass}`}>{readableStatus(item.status, language)}</span>
                   </span>
                 </div>
 
@@ -1018,7 +1016,7 @@ export function RequestsPage() {
                     <strong>{filterLabels.routeTitle}</strong>
                     {(item.routeHistory?.length ? item.routeHistory : []).slice(-3).map((step) => (
                       <div className="request-history__item" key={step.id}>
-                        <span>{readableStatus(step.status)}</span>
+                        <span>{readableStatus(step.status, language)}</span>
                         <small>{new Date(step.createdAt).toLocaleString(getLocale(language))}</small>
                         <em>
                           {readableText(step.actorName, filterLabels.employee)} → {getRouteTarget(step)}
@@ -1027,7 +1025,7 @@ export function RequestsPage() {
                     ))}
                     {!item.routeHistory?.length ? (
                       <div className="request-history__item">
-                        <span>{readableStatus(item.status)}</span>
+                        <span>{readableStatus(item.status, language)}</span>
                         <small>{detailLabels.noTarget}</small>
                       </div>
                     ) : null}

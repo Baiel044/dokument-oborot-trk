@@ -242,7 +242,7 @@ export const translations = {
     documents: {
       uploadTitle: "Документ жүктөө",
       title: "Аталышы",
-      category: "Категория",
+      category: "Категориясы",
       description: "Сүрөттөмө",
       file: "Файл",
       upload: "Жүктөө",
@@ -704,6 +704,8 @@ const REQUEST_STATUS_TITLES = {
 };
 
 const AUDIT_ACTIONS = {
+  // Written by the server when an empty database is set up.
+  "Система инициализирована": { ky: "Тутум ишке киргизилди", ru: "Система инициализирована" },
   login: { ky: "Системага кирди", ru: "Вход в систему" },
   register: { ky: "Катталуу арызын жөнөттү", ru: "Отправлена заявка на регистрацию" },
   message_sent: { ky: "Кабар жөнөтүлдү", ru: "Сообщение отправлено" },
