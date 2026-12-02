@@ -94,11 +94,58 @@ function collectReminders(db, now = new Date()) {
   return reminders;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BACKUP_DOWNLOAD_EVERY_DAYS = 30;
+const BACKUP_REMIND_EVERY_DAYS = 7;
+
+/**
+ * Backups also live on the server's own disk, so administrators are asked to download a copy:
+ * once 30 days have passed since the last download (or since this check first ran), and then
+ * weekly until they do. The state is kept in db.backupStatus.
+ */
+function collectBackupReminders(db, now = new Date()) {
+  if (collegeHour(now) < WORKDAY_START_HOUR) {
+    return [];
+  }
+  const status = db.backupStatus || {};
+  if (!status.lastDownloadedAt && !status.trackingSince) {
+    db.backupStatus = { ...status, trackingSince: now.toISOString() };
+    return [];
+  }
+  const since = Date.parse(status.lastDownloadedAt || status.trackingSince);
+  const lastReminder = status.lastReminderAt ? Date.parse(status.lastReminderAt) : 0;
+  const lastReminderCounts = lastReminder > since;
+  if (now - since < BACKUP_DOWNLOAD_EVERY_DAYS * DAY_MS) {
+    return [];
+  }
+  if (lastReminderCounts && now - lastReminder < BACKUP_REMIND_EVERY_DAYS * DAY_MS) {
+    return [];
+  }
+
+  db.backupStatus = { ...status, lastReminderAt: now.toISOString() };
+  const days = Math.floor((now - since) / DAY_MS);
+  const text = status.lastDownloadedAt
+    ? `Backup акыркы жолу ${days} күн мурун жүктөлүп алынган. Админ панелинен жаңы көчүрмөнү компьютерге жүктөп алыңыз.`
+    : "Backup али бир да жолу жүктөлүп алына элек. Админ панелинен көчүрмөнү компьютерге жүктөп алыңыз.";
+  return db.users
+    .filter((user) => user.roleCode === "ADMIN" && user.status === "active")
+    .map((user) => ({
+      userId: user.id,
+      kind: "backup",
+      notification: { userId: user.id, title: "Backup'ты жүктөп алуу убактысы келди", text, targetPath: "/admin" },
+    }));
+}
+
 /** Sends the reminders that are due now as notifications (the Telegram bot forwards them too). */
 function runReminders({ readDb, writeDb, createId }, now = new Date()) {
   const db = readDb();
-  const reminders = collectReminders(db, now);
+  const backupStatusBefore = JSON.stringify(db.backupStatus || null);
+  const reminders = [...collectReminders(db, now), ...collectBackupReminders(db, now)];
   if (!reminders.length) {
+    // The backup check may have started counting; that has to be saved too.
+    if (JSON.stringify(db.backupStatus || null) !== backupStatusBefore) {
+      writeDb(db);
+    }
     return 0;
   }
   const createdAt = now.toISOString();
@@ -126,4 +173,4 @@ function scheduleReminders(storage) {
   return timer;
 }
 
-module.exports = { collectReminders, runReminders, scheduleReminders };
+module.exports = { collectBackupReminders, collectReminders, runReminders, scheduleReminders };

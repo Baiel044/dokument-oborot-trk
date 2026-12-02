@@ -6,6 +6,7 @@ import { useToast } from "../../context/ToastContext";
 import { UserPlus } from "lucide-react";
 import { api } from "../../services/api";
 import { CreateUserPanel } from "./CreateUserPanel";
+import { BackupPanel } from "./BackupPanel";
 import {
   getLocale,
   translateAuditAction,
@@ -330,6 +331,8 @@ export function AdminPage() {
 
   return (
     <div className="page-stack">
+      {user.roleCode === "ADMIN" ? <BackupPanel /> : null}
+
       <section className="panel">
         <div className="panel__header">
           <div>

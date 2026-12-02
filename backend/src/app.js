@@ -20,6 +20,7 @@ const auditRoutes = require("./routes/audit");
 const filesRoutes = require("./routes/files");
 const verifyRoutes = require("./routes/verify");
 const telegramRoutes = require("./routes/telegram");
+const backupRoutes = require("./routes/backup");
 
 ensureStorage();
 
@@ -111,6 +112,7 @@ app.use("/api/documents", documentsRoutes);
 app.use("/api/files", filesRoutes);
 app.use("/api/notifications", notificationsRoutes);
 app.use("/api/telegram", telegramRoutes);
+app.use("/api/admin/backup", backupRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/audit-logs", auditRoutes);
