@@ -20,6 +20,7 @@ const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile, isAllowedPdfFile } = require
 
 const router = express.Router();
 const ASSIGNMENT_TYPES = ["execution", "review"];
+const { assignmentDeadlineState, collegeDate, formatDueDate, isDateString } = require("../utils/deadlines");
 const ASSIGNMENT_STATUSES = ["sent", "read", "completed"];
 const DOCUMENT_API_STATUSES = ["draft", "submitted", "pending", "approved", "returned", "rejected", "completed"];
 const DEFAULT_DOCUMENT_STATUS = "draft";
@@ -80,6 +81,8 @@ function decorateDocument(document, users) {
   const uploader = users.find((user) => user.id === document.uploadedBy);
   const signer = users.find((user) => user.id === document.approvedBy);
   const isOfficial = Boolean(document.isOfficial || document.sourceRequestId);
+  const today = collegeDate();
+  const assignments = Array.isArray(document.assignments) ? document.assignments : [];
   return {
     ...document,
     status: getDocumentStatus(document),
@@ -93,17 +96,19 @@ function decorateDocument(document, users) {
       "",
     uploadedByName: uploader?.fullName || "Белгисиз",
     routeHistory: Array.isArray(document.routeHistory) ? document.routeHistory : [],
-    assignments: Array.isArray(document.assignments)
-      ? document.assignments.map((assignment) => {
-          const recipient = users.find((user) => user.id === assignment.recipientId);
-          const sender = users.find((user) => user.id === assignment.senderId);
-          return {
-            ...assignment,
-            recipientName: recipient?.fullName || "Белгисиз",
-            senderName: sender?.fullName || "Белгисиз",
-          };
-        })
-      : [],
+    // A document is overdue while any of its tasks is past its due date and not done.
+    overdue: assignments.some((assignment) => assignmentDeadlineState(assignment, today) === "overdue"),
+    assignments: assignments.map(({ reminders, ...assignment }) => {
+      const recipient = users.find((user) => user.id === assignment.recipientId);
+      const sender = users.find((user) => user.id === assignment.senderId);
+      return {
+        ...assignment,
+        dueDate: assignment.dueDate || "",
+        deadlineState: assignmentDeadlineState(assignment, today),
+        recipientName: recipient?.fullName || "Белгисиз",
+        senderName: sender?.fullName || "Белгисиз",
+      };
+    }),
   };
 }
 
@@ -1094,6 +1099,14 @@ router.post("/:id/assign", authenticate, (req, res) => {
   const recipientId = String(req.body.recipientId || "").trim();
   const assignmentType = String(req.body.assignmentType || "").trim();
   const comment = String(req.body.comment || "").trim();
+  const dueDate = String(req.body.dueDate || "").trim();
+
+  if (dueDate && !isDateString(dueDate)) {
+    return res.status(400).json({ message: "Аткаруу мөөнөтүн туура көрсөтүңүз." });
+  }
+  if (dueDate && dueDate < collegeDate()) {
+    return res.status(400).json({ message: "Аткаруу мөөнөтү бүгүнкү күндөн эрте боло албайт." });
+  }
 
   if (!recipientId) {
     return res.status(400).json({ message: "Алуучуну тандаңыз." });
@@ -1115,6 +1128,7 @@ router.post("/:id/assign", authenticate, (req, res) => {
     recipientId,
     assignmentType,
     comment,
+    dueDate,
     status: "sent",
     createdAt,
   };
@@ -1123,12 +1137,13 @@ router.post("/:id/assign", authenticate, (req, res) => {
   document.assignments.unshift(assignment);
   document.updatedAt = createdAt;
 
-  const assignmentTitle = assignmentType === "execution" ? "Документ к исполнению" : "Документ для ознакомления";
+  const assignmentTitle = assignmentType === "execution" ? "Аткаруу үчүн документ" : "Таанышуу үчүн документ";
+  const dueText = dueDate ? ` Аткаруу мөөнөтү: ${formatDueDate(dueDate)}.` : "";
   db.notifications.unshift({
     id: createId("notif"),
     userId: recipientId,
     title: assignmentTitle,
-    text: `${req.user.fullName} направил(а) документ: ${document.title}`,
+    text: `${req.user.fullName} документ жөнөттү: ${document.title}.${dueText}`,
     targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
     isRead: false,
     createdAt,

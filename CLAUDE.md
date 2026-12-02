@@ -108,6 +108,9 @@ npm run backup             # колго backup (сервер токтоп тур
 | `TRUST_PROXY` | Production'до демейки `1` (Railway прокси) |
 | `PUBLIC_SITE_URL` | Расмий PDF'теги QR-коддун дареги (демейки `https://iwin.edu.kg`). QR `<дарек>/verify/<ЭЦП коду>` барагын ачат |
 | `DB_LOCK_TIMEOUT_MS` | Redeploy учурунда мурунку процесстин базаны бошотушун канча күтүү керек |
+| `TELEGRAM_BOT_TOKEN` | @BotFather берген токен. Жок болсо, бот өчүк, Профилде «бот туташтырыла элек» деп жазылат |
+| `TELEGRAM_BOT_USERNAME` | Боттун логини (`@`сиз). Милдеттүү эмес, жок болсо `getMe` аркылуу алынат |
+| `TELEGRAM_API_URL` | Тест үчүн гана: Telegram API'синин дареги (демейки `https://api.telegram.org`) |
 
 Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдонулат). Бул маани **build учурунда** кодго кошулат, ошондуктан өзгөргөндөн кийин Vercel'де Redeploy керек.
 

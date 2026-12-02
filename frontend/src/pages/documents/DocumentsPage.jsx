@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { PageSkeleton } from "../../components/ui/Skeleton";
+import { DeadlineBadge } from "../../components/ui/DeadlineBadge";
 import { api } from "../../services/api";
 import { translateDocumentCategory } from "../../utils/localization";
 import { DocumentFolders } from "./DocumentFolders";
@@ -510,6 +511,7 @@ export function DocumentsPage() {
       recipientId: "",
       assignmentType: "execution",
       comment: "",
+      dueDate: "",
     };
   }
 
@@ -536,6 +538,7 @@ export function DocumentsPage() {
           recipientId: "",
           assignmentType: "execution",
           comment: "",
+          dueDate: "",
         },
       }));
       toast.success(labels.assignmentSuccess);
@@ -998,7 +1001,12 @@ export function DocumentsPage() {
               const showPdfPanel = hasOfficialMark || officialPdfExists || canGenerateOfficialPdf(item);
 
               return (
-                <div className={`documents-table__item ${targetDocumentId === item.id ? "row-highlight" : ""}`} key={item.id}>
+                <div
+                  className={`documents-table__item ${targetDocumentId === item.id ? "row-highlight" : ""} ${
+                    item.overdue ? "is-overdue" : ""
+                  }`}
+                  key={item.id}
+                >
                   <div
                     className="documents-table__row documents-table__row--clickable"
                     role="button"
@@ -1017,6 +1025,7 @@ export function DocumentsPage() {
                     <span className="document-official-tags">
                       {hasOfficialMark ? <b>{labels.officialDocument}</b> : labels.noMark}
                       {officialPdfExists ? <span className="tag tag--green">{labels.pdfReady}</span> : null}
+                      {item.overdue ? <span className="tag tag--red">{t("deadline.overdue")}</span> : null}
                     </span>
                     <span>{formatDate(item.createdAt, language)}</span>
                     <span className="documents-table__actions">
@@ -1141,6 +1150,15 @@ export function DocumentsPage() {
                               <option value="review">{labels.review}</option>
                             </select>
                           </label>
+                          <label>
+                            {t("deadline.field")}
+                            <input
+                              type="date"
+                              min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bishkek" })}
+                              value={assignmentForm.dueDate || ""}
+                              onChange={(event) => updateAssignmentForm(item.id, "dueDate", event.target.value)}
+                            />
+                          </label>
                           <label className="document-assignment__comment">
                             {labels.comment}
                             <input
@@ -1169,6 +1187,7 @@ export function DocumentsPage() {
                             <span className={`tag ${assignment.status === "completed" ? "tag--green" : assignment.status === "read" ? "tag--blue" : "tag--orange"}`}>
                               {getAssignmentStatusLabel(assignment.status)}
                             </span>
+                            <DeadlineBadge dueDate={assignment.dueDate} state={assignment.deadlineState} />
                             <p>
                               {labels.assignedBy}: {assignment.senderName} · {labels.assignedTo}: {assignment.recipientName}
                             </p>
@@ -1215,6 +1234,7 @@ export function DocumentsPage() {
                   <span className={`tag ${assignment.status === "completed" ? "tag--green" : assignment.status === "read" ? "tag--blue" : "tag--orange"}`}>
                     {getAssignmentStatusLabel(assignment.status)}
                   </span>
+                  <DeadlineBadge dueDate={assignment.dueDate} state={assignment.deadlineState} />
                 </div>
                 <div className="inline-actions">
                   {assignment.document.filePath ? (

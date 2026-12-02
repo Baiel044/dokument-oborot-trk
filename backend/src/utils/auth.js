@@ -33,6 +33,7 @@ function sanitizeUser(user) {
     username: user.username,
     position: user.position,
     curatorGroup: user.curatorGroup || "",
+    telegramLinked: Boolean(user.telegramChatId),
     departmentId: user.departmentId,
     roleCode: user.roleCode,
     status: user.status,

@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
+import { DeadlineBadge } from "../../components/ui/DeadlineBadge";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -965,7 +966,7 @@ export function RequestsPage() {
               <article
                 className={`request-row request-row--document request-detail-card ${
                   targetRequestId === item.id ? "row-highlight" : ""
-                }`}
+                } ${item.deadlineState === "overdue" ? "is-overdue" : ""}`}
                 key={item.id}
               >
                 <div className="request-detail-card__top">
@@ -973,7 +974,10 @@ export function RequestsPage() {
                     <span className="request-detail-card__crumb">{filterLabels.detailsCrumb}</span>
                     <h3>{readableTitle}</h3>
                   </div>
-                  <span className={`tag ${statusClass}`}>{readableStatus(item.status)}</span>
+                  <span className="request-detail-card__tags">
+                    <DeadlineBadge dueDate={item.dueDate} state={item.deadlineState} />
+                    <span className={`tag ${statusClass}`}>{readableStatus(item.status)}</span>
+                  </span>
                 </div>
 
                 <div className="request-detail-card__body">
