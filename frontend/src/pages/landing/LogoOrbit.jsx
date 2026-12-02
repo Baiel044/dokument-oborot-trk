@@ -32,7 +32,7 @@ export function LogoOrbit({ items, activeIndex, onSelect, logoAlt, label }) {
           <circle className="landing-orbit-ring landing-orbit-ring--mid" cx={CENTER} cy={CENTER} r={RADIUS * 0.62} />
           {nodes.map((node, index) => (
             <motion.line
-              key={node.item.title}
+              key={index}
               className={`landing-orbit-spoke${activeIndex === index ? " is-active" : ""}`}
               x1={CENTER}
               y1={CENTER}
@@ -76,7 +76,7 @@ export function LogoOrbit({ items, activeIndex, onSelect, logoAlt, label }) {
         >
           {nodes.map((node, index) => (
             <motion.li
-              key={node.item.title}
+              key={index}
               className={`landing-orbit-node landing-orbit-node--${node.side}${activeIndex === index ? " is-active" : ""}`}
               style={{ left: `${node.x}%`, top: `${node.y}%` }}
               variants={{
