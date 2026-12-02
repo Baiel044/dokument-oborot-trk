@@ -12,6 +12,7 @@ const { getOrCreateDocumentNumber } = require("../utils/documentNumbering");
 const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile } = require("../utils/uploadValidation");
 const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
 const { getRequestFields, parseRequestDetails } = require("../utils/requestDetails");
+const { requestDeadlineState, requestDueDate } = require("../utils/deadlines");
 const { amountInWords, amountWithWords } = require("../utils/numberWords");
 
 const router = express.Router();
@@ -117,11 +118,13 @@ function normalizeRequest(request, users) {
 }
 
 function decorateRequest(request, users) {
-  const normalizedRequest = normalizeRequest(request, users);
+  const { reminders, ...normalizedRequest } = normalizeRequest(request, users);
   const author = users.find((user) => user.id === normalizedRequest.userId);
 
   return {
     ...normalizedRequest,
+    dueDate: normalizedRequest.dueDate || "",
+    deadlineState: requestDeadlineState(normalizedRequest),
     authorName: author?.fullName || "Белгисиз",
     authorRoleCode: author?.roleCode || null,
     authorRoleTitle: author ? getRoleTitle(author.roleCode) : null,
@@ -426,6 +429,8 @@ router.post("/", authenticate, removeUploadOnFailure, upload.single("attachment"
     ...details.values,
     ...periodDefaults,
     status: parsedStatus,
+    // The director has three working days to act on a request sent to them.
+    dueDate: parsedStatus === STATUS_DIRECTOR_REVIEW ? requestDueDate() : "",
     initialRecipientRole: "DIRECTOR",
     currentRecipientRole: parsedStatus === STATUS_DRAFT ? "TEACHER" : "DIRECTOR",
     directorComment: "",
@@ -604,6 +609,8 @@ router.put("/:id/submit", authenticate, (req, res) => {
   const now = new Date().toISOString();
   request.status = STATUS_DIRECTOR_REVIEW;
   request.currentRecipientRole = "DIRECTOR";
+  request.dueDate = requestDueDate();
+  request.reminders = {};
   request.updatedAt = now;
   request.routeHistory = [
     ...request.routeHistory,

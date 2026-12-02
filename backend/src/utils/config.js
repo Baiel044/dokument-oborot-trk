@@ -36,6 +36,10 @@ module.exports = {
   BACKUP_KEEP: Number(process.env.BACKUP_KEEP || 14),
   // Public site address printed in the QR code of official PDFs.
   PUBLIC_SITE_URL: (process.env.PUBLIC_SITE_URL || "https://iwin.edu.kg").replace(/\/+$/, ""),
+  // Telegram notification bot (from @BotFather). Without a token the bot is off and the profile says so.
+  TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || "",
+  TELEGRAM_BOT_USERNAME: (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, ""),
+  TELEGRAM_API_URL: (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/+$/, ""),
   UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR || path.join(ROOT_DIR, "uploads")),
   FRONTEND_DIST_DIR: path.resolve(ROOT_DIR, "..", "frontend", "dist"),
 };

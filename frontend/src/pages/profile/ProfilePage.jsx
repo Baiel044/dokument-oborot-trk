@@ -4,6 +4,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { api, buildAssetUrl } from "../../services/api";
 import { translateRole, translateUserStatus } from "../../utils/localization";
+import { TelegramPanel } from "./TelegramPanel";
 
 export function ProfilePage() {
   const { user, setUser } = useAuth();
@@ -416,6 +417,8 @@ export function ProfilePage() {
           </div>
         </form>
       </section>
+
+      <TelegramPanel />
     </div>
   );
 }

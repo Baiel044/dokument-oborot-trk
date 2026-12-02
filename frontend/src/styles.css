@@ -5646,3 +5646,58 @@ input[type="radio"] {
     display: none;
   }
 }
+
+/* ---------- Deadlines ---------- */
+.deadline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.deadline-badge--soon,
+.deadline-badge--today {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.deadline-badge--overdue {
+  background: var(--color-danger-text);
+  border-color: var(--color-danger-text);
+  color: #fff;
+}
+
+/* Overdue rows and cards get a red edge so they stand out in a long list. */
+.documents-table__item.is-overdue,
+.request-detail-card.is-overdue {
+  box-shadow: inset 4px 0 0 var(--color-danger-text);
+}
+
+.request-detail-card__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.telegram-panel__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  color: var(--color-text-secondary);
+}
+
+.telegram-panel__status.is-linked {
+  color: var(--color-success-text);
+  font-weight: 600;
+}
