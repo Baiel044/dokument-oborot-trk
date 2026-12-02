@@ -7,13 +7,29 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
-import { translateDocumentCategory } from "../../utils/localization";
+import { translateDocumentCategory, translateRole } from "../../utils/localization";
 import { DocumentFolders } from "./DocumentFolders";
 
 const DEFAULT_CATEGORY = "statements";
 // Value of the "category" URL parameter that lists every document regardless of its folder.
 const ALL_CATEGORIES = "all";
 const STATUS_FILTERS = ["all", "approved", "pending", "returned"];
+// Labels for the document statuses and route-history actions the backend stores as English codes.
+const DOCUMENT_STATUS_TITLES = {
+  draft: { ky: "Долбоор", ru: "Черновик" },
+  submitted: { ky: "Жөнөтүлдү", ru: "Отправлено" },
+  pending: { ky: "Кароодо", ru: "На рассмотрении" },
+  approved: { ky: "Бекитилди", ru: "Одобрено" },
+  returned: { ky: "Кайтарылды", ru: "Возвращено" },
+  rejected: { ky: "Четке кагылды", ru: "Отклонено" },
+  completed: { ky: "Аткарылды", ru: "Исполнено" },
+  created: { ky: "Түзүлдү", ru: "Создано" },
+  sent_to_review: { ky: "Кароого жөнөтүлдү", ru: "Отправлено на рассмотрение" },
+};
+
+function translateDocumentStatus(value, language) {
+  return DOCUMENT_STATUS_TITLES[value]?.[language === "ru" ? "ru" : "ky"] || value;
+}
 const APPROVED_STATUS_VALUES = ["approved", "approved_by_director", "accepted", "бекитилди", "одобрено", "директор кол койду"];
 const PENDING_STATUS_VALUES = ["pending", "waiting", "review", "sent", "read", "күт", "кароодо", "карап жатат", "на рассмотрении"];
 const RETURNED_STATUS_VALUES = ["returned", "rejected", "кайтарылды", "четке кагылды", "возвращено", "отклонено"];
@@ -259,18 +275,18 @@ export function DocumentsPage() {
       : {
           title: "Документтер",
           newDocument: "Жаңы документ жүктөө",
-          search: "Поиск...",
+          search: "Издөө...",
           category: "Категория",
           backToFolders: "Папкалар",
           allDocuments: "Бардык документтер",
           foundDocuments: "Табылган документтер",
           no: "№",
-          name: "Название",
-          mark: "Метка",
+          name: "Аталышы",
+          mark: "Белги",
           date: "Дата",
           action: "Аракет",
           noMark: "—",
-          officialBlank: "Официальный бланк",
+          officialBlank: "Расмий бланк",
           uploadPanel: "Документ жүктөө",
           supportedFormats: "PDF, Word жана Excel файлдары колдоого алынат",
           uploadFile: "Файлды жүктөө",
@@ -314,8 +330,8 @@ export function DocumentsPage() {
           documentDeleted: "Документ архивден өчүрүлдү.",
           openFile: "Файлды ачуу",
           noFile: "Файл жок",
-          setup: "Настроить",
-          statAll: "Бардык документ",
+          setup: "Жөндөө",
+          statAll: "Бардык документтер",
           statApproved: "Бекитилди",
           statPending: "Күтүүдө",
           statReturned: "Кайтарылды",
@@ -1304,7 +1320,7 @@ export function DocumentsPage() {
               </div>
               <div>
                 <span>{labels.status}</span>
-                <strong>{selectedDocument.status || labels.noMark}</strong>
+                <strong>{translateDocumentStatus(selectedDocument.status, language) || labels.noMark}</strong>
               </div>
               <div>
                 <span>{labels.date}</span>
@@ -1316,7 +1332,7 @@ export function DocumentsPage() {
               </div>
               <div>
                 <span>{labels.recipient}</span>
-                <strong>{selectedDocument.currentRecipientRole || labels.noMark}</strong>
+                <strong>{translateRole(selectedDocument.currentRecipientRole, language) || labels.noMark}</strong>
               </div>
             </div>
 
@@ -1331,11 +1347,11 @@ export function DocumentsPage() {
                 <div className="document-modal__history">
                   {selectedDocument.routeHistory.map((step) => (
                     <article key={step.id || `${step.status}-${step.createdAt}`}>
-                      <strong>{step.action || step.status || labels.status}</strong>
+                      <strong>{translateDocumentStatus(step.action || step.status, language) || labels.status}</strong>
                       <span>{formatDate(step.createdAt, language)}</span>
                       <p>
                         {step.userName || labels.author}
-                        {step.userRole ? ` (${step.userRole})` : ""}
+                        {step.userRole ? ` (${translateRole(step.userRole, language)})` : ""}
                       </p>
                       {step.comment ? <small>{step.comment}</small> : null}
                     </article>

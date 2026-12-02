@@ -327,8 +327,8 @@ function addOfficialPdfNotification(db, req, document, createdAt) {
   db.notifications.unshift({
     id: createId("notif"),
     userId: document.uploadedBy,
-    title: "Официальный PDF готов",
-    text: `Для документа "${document.title || document.fileName || document.documentNumber || document.id}" сформирован официальный PDF.`,
+    title: "Расмий PDF даяр",
+    text: `"${document.title || document.fileName || document.documentNumber || document.id}" документи үчүн расмий PDF түзүлдү.`,
     targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
     isRead: false,
     createdAt,
@@ -990,8 +990,8 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
         db.notifications.unshift({
           id: createId("notif"),
           userId: document.uploadedBy,
-          title: "Официальный PDF готов",
-          text: `Для документа "${document.title || document.fileName || document.documentNumber || document.id}" сформирован официальный PDF.`,
+          title: "Расмий PDF даяр",
+          text: `"${document.title || document.fileName || document.documentNumber || document.id}" документи үчүн расмий PDF түзүлдү.`,
           targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
           isRead: false,
           createdAt: now,
@@ -1123,12 +1123,12 @@ router.post("/:id/assign", authenticate, (req, res) => {
   document.assignments.unshift(assignment);
   document.updatedAt = createdAt;
 
-  const assignmentTitle = assignmentType === "execution" ? "Документ к исполнению" : "Документ для ознакомления";
+  const assignmentTitle = assignmentType === "execution" ? "Документ аткарууга жөнөтүлдү" : "Документ таанышууга жөнөтүлдү";
   db.notifications.unshift({
     id: createId("notif"),
     userId: recipientId,
     title: assignmentTitle,
-    text: `${req.user.fullName} направил(а) документ: ${document.title}`,
+    text: `${req.user.fullName} сизге документ жөнөттү: ${document.title}`,
     targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
     isRead: false,
     createdAt,

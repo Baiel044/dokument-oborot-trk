@@ -268,8 +268,8 @@ function createDirectMessage(socket, payload, req, db) {
   db.notifications.unshift({
     id: createId("notif"),
     userId: receiverId,
-    title: "Новое сообщение",
-    text: `${socket.user.fullName} отправил(а) вам сообщение.`,
+    title: "Жаңы кабар",
+    text: `${socket.user.fullName} сизге кабар жөнөттү.`,
     targetPath: `/messages?partnerId=${encodeURIComponent(socket.user.id)}`,
     isRead: false,
     createdAt,
