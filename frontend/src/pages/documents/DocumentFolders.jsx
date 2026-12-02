@@ -25,7 +25,7 @@ function formatCount(count, forms, language) {
 }
 
 /** Paper sticks out of a folder only when there is something inside. */
-function FolderIllustration({ hasDocuments }) {
+export function FolderIllustration({ hasDocuments }) {
   return (
     <svg className="document-folder__icon" viewBox="0 0 120 92" aria-hidden="true">
       <path

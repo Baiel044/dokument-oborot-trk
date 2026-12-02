@@ -5731,3 +5731,123 @@ input[type="radio"] {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+
+/* ---------- Digital archive ---------- */
+.archive-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.archive-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+}
+
+.archive-breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.archive-breadcrumbs button {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-primary-600);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.archive-breadcrumbs button:hover,
+.archive-breadcrumbs button:focus-visible {
+  background: var(--color-primary-50);
+}
+
+.archive-breadcrumbs [aria-current="page"] {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.archive-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 360px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.archive-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+}
+
+.archive-folder__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.archive-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
+
+.archive-item + .archive-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.archive-item__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.archive-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.archive-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.archive-item__actions .ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
