@@ -185,3 +185,22 @@ test("backup creates a database copy, mirrors uploads and keeps only the newest 
   assert.equal(second.copiedUploads, 0, "unchanged uploads are not copied again");
   assert.equal(listDatabaseBackups().length, 2);
 });
+
+test("a request saves only the collections it used, and replacing one without reading it still works", () => {
+  const early = store.readDb();
+  const other = store.readDb();
+  other.documents.unshift({ id: "doc-lazy", title: "Added meanwhile" });
+  store.writeDb(other);
+
+  // `early` never looked at the documents, so saving it must not touch them.
+  early.notifications.unshift({ id: "notif-lazy", userId: "user-admin", title: "x" });
+  store.writeDb(early);
+  const result = store.readDb();
+  assert.ok(result.documents.some((item) => item.id === "doc-lazy"));
+  assert.ok(result.notifications.some((item) => item.id === "notif-lazy"));
+
+  const replaced = store.readDb();
+  replaced.messages = [{ id: "msg-only", text: "x" }];
+  store.writeDb(replaced);
+  assert.deepEqual(store.readDb().messages.map((item) => item.id), ["msg-only"]);
+});

@@ -40,6 +40,8 @@ module.exports = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || "",
   TELEGRAM_BOT_USERNAME: (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, ""),
   TELEGRAM_API_URL: (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/+$/, ""),
+  // Audit log entries older than this are deleted; 0 keeps them forever.
+  AUDIT_KEEP_DAYS: Number(process.env.AUDIT_KEEP_DAYS || 3 * 365),
   UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR || path.join(ROOT_DIR, "uploads")),
   FRONTEND_DIST_DIR: path.resolve(ROOT_DIR, "..", "frontend", "dist"),
 };

@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 116 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 120 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,13 +59,14 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (116 тест)
+npm test                   # backend тесттери (120 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
 
 ## Сактоо катмары: милдеттүү эрежелер
 - Роуттар `const db = readDb(); ...өзгөртүү...; writeDb(db);` үлгүсүн колдонот. `writeDb` бүт базаны кайра жазбайт: `readDb` учурундагы абал менен салыштырып, **ушул суроо өзгөрткөн жазууларды гана** бир транзакцияда сактайт. Ошентип параллель суроолор бири-биринин өзгөртүүсүн өчүрбөйт.
+- `readDb` ар бир коллекцияны (`db.documents`, `db.auditLogs` ж.б.) биринчи жолу колдонулганда гана окуйт, бирок `readDb` чакырылган учурдагы абалын көрсөтөт (`auditLogs`тон башкасы). Ошондуктан `Object.entries(db)` же `{...db}` колдонбоңуз: ал баарын окутат.
 - `writeDb` чакырылбаса, эч нерсе сакталбайт. Ошондуктан текшерүүдөн өтпөй калса, `return res.status(4xx)` менен чыгып кетүү коопсуз.
 - Ар бир жазуунун `id` талаасы болушу керек. Жаңы жазуулар `createId(prefix)` менен түзүлөт.
 - Массивдин тартиби сакталат: `unshift` → башына, `push` → аягына. Массивди `sort` кылып кайра ыйгаруу тартипти **өзгөртпөйт**.
@@ -105,6 +106,7 @@ npm run backup             # колго backup (сервер токтоп тур
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Бош production базасындагы биринчи администратор (сырсөз ≥10 белги) |
 | `DATA_DIR`, `UPLOAD_DIR`, `BACKUP_DIR` | База, файлдар жана backup'тардын папкалары. Жүктөлгөн фирмалык бланк `DATA_DIR/letterhead/` ичинде сакталат |
 | `BACKUP_INTERVAL_HOURS` (24), `BACKUP_KEEP` (14) | Backup графиги жана канча көчүрмө сакталары |
+| `AUDIT_KEEP_DAYS` (1095) | Журналдын жазуулары канча күн сакталат (3 жыл). `0` болсо, эч качан өчүрүлбөйт |
 | `CORS_ORIGIN` | Үтүр менен бөлүнгөн тизме. `https://*-x.vercel.app` сыяктуу wildcard колдоого алынат |
 | `TRUST_PROXY` | Production'до демейки `1` (Railway прокси) |
 | `PUBLIC_SITE_URL` | Расмий PDF'теги QR-коддун дареги (демейки `https://iwin.edu.kg`). QR `<дарек>/verify/<ЭЦП коду>` барагын ачат |
@@ -156,6 +158,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] Сайтка `admin` болуп кирип, **Профиль** бөлүмүнөн сырсөздү алмаштыруу.
 - [x] Railway'деги ашыкча `loving-radiance` долбоору өчүрүлдү (2026-12-02). Калган жалгыз долбоор: `humorous-smile`.
 - [x] Railway **Hobby** тарифине өтүлдү (2026-11-08).
+- [x] Админ панелинде дисктин толушу көрүнөт, 80%да жума сайын, 90%да күн сайын админге билдирме барат (`utils/maintenance.js`).
 - [ ] Volume'дун толушун карап туруу (Hobby'де эң көбү 5 GB). 4 GB'ка жакындаса: backup'тагы `uploads` көчүрмөсүн алып салуу же Pro тарифи.
 - [ ] `iwin.edu.kg` доменин 23.06.2027 чейин cctld.kg'де узартуу.
 - [ ] `/data/db/backups` папкасын маал-маалы менен башка жерге көчүрүп туруу.
