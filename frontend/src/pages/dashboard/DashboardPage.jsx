@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Bell, CalendarDays, FileText, MessageSquare, Plus } from "lucide-react";
+import { HolidayBanner } from "../../components/holiday/HolidayBanner";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StatCard } from "../../components/ui/StatCard";
 import { useAuth } from "../../context/AuthContext";
@@ -216,6 +217,7 @@ export function DashboardPage() {
 
   return (
     <div className="page">
+      <HolidayBanner />
       <section className="page-header">
         <div>
           <h1 className="page-title">
