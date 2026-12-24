@@ -6,6 +6,7 @@ const { appendAuditLog, readDb, writeDb } = require("../data/store");
 const { backupDatabase } = require("../data/backup");
 const { DATA_DIR, UPLOAD_DIR } = require("../utils/config");
 const { collegeDate } = require("../utils/deadlines");
+const { getDataSizes, getDiskUsage } = require("../utils/diskUsage");
 const { writeZip } = require("../utils/zipStream");
 
 const router = express.Router();
@@ -33,6 +34,11 @@ function listFiles(root, prefix) {
 router.get("/", authenticate, authorize("ADMIN"), (_req, res) => {
   const status = readDb().backupStatus || {};
   res.json({ lastDownloadedAt: status.lastDownloadedAt || null });
+});
+
+// How full the server's disk is and what takes the space.
+router.get("/storage", authenticate, authorize("ADMIN"), (_req, res) => {
+  res.json({ ...getDiskUsage(), ...getDataSizes() });
 });
 
 /**

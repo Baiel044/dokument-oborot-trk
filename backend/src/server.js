@@ -2,7 +2,8 @@ const http = require("http");
 const app = require("./app");
 const { attachMessagesWebSocket } = require("./realtime/messagesSocket");
 const { scheduleBackups } = require("./data/backup");
-const { closeStorage, createId, readDb, writeDb } = require("./data/store");
+const { closeStorage, createId, readDb, removeAuditLogsBefore, writeDb } = require("./data/store");
+const { scheduleMaintenance } = require("./utils/maintenance");
 const { scheduleReminders } = require("./utils/reminders");
 const { onNewNotification } = require("./realtime/notificationsHub");
 const { botInfo, createApiCaller, createTelegramBot } = require("./utils/telegram");
@@ -19,6 +20,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Local access: http://localhost:${PORT}`);
   scheduleBackups();
   scheduleReminders({ readDb, writeDb, createId });
+  scheduleMaintenance({ readDb, writeDb, createId, removeAuditLogsBefore });
   startTelegramBot();
 });
 

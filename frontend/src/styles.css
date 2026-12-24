@@ -6269,3 +6269,64 @@ input[type="radio"] {
 .link-button:hover {
   text-decoration: underline;
 }
+
+/* ---------- Disk usage (admin) ---------- */
+
+.storage-panel {
+  --bar: var(--color-primary-500);
+}
+
+.storage-panel--warning {
+  --bar: var(--color-warning-text);
+  border-color: var(--color-warning-border);
+}
+
+.storage-panel--danger {
+  --bar: var(--color-danger-text);
+  border-color: var(--color-danger-border);
+}
+
+.storage-panel__percent {
+  font-size: var(--font-size-2xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-panel progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-bottom: var(--space-2);
+  overflow: hidden;
+  appearance: none;
+  background: var(--color-surface-muted);
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+
+.storage-panel progress::-webkit-progress-bar {
+  background: var(--color-border);
+}
+
+.storage-panel progress::-webkit-progress-value {
+  background: var(--bar);
+}
+
+.storage-panel progress::-moz-progress-bar {
+  background: var(--bar);
+}
+
+.storage-panel dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.storage-panel dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.storage-panel dd {
+  font-weight: 700;
+}

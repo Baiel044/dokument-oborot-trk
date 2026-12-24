@@ -32,6 +32,9 @@ const { publishNotifications } = require("../realtime/notificationsHub");
  * work in parallel (e.g. one awaits bcrypt or PDF generation) therefore no longer
  * erase each other's changes, and a crash in the middle of a write cannot leave a
  * half-written file behind.
+ *
+ * Each collection is parsed only when a request first touches it (db.documents, ...), so a
+ * request that needs one user does not pay for years of documents and audit log entries.
  */
 
 const DEFAULT_COLLECTIONS = ["users", "messages", "requests", "documents", "notifications", "auditLogs"];
@@ -406,6 +409,7 @@ function insertIntoCollection(name, collection, id, json, afterId, now) {
   statements.insertRecord.run(name, id, position.ord, json, now);
   collection.order.splice(position.index, 0, id);
   collection.byId.set(id, { json, ord: position.ord });
+  collection.view = null;
 }
 
 /* ---------- Merging a request's changes ---------- */
@@ -436,6 +440,7 @@ function mergeCollection(name, records, snapshot, now, inserted) {
       statements.deleteRecord.run(name, id);
       collection.byId.delete(id);
       collection.order.splice(collection.order.indexOf(id), 1);
+      collection.view = null;
     }
   }
 
@@ -462,6 +467,7 @@ function mergeCollection(name, records, snapshot, now, inserted) {
       // A record deleted by another request in the meantime stays deleted.
       statements.updateRecord.run(json, now, name, id);
       current.json = json;
+      collection.view = null;
     }
   });
 
@@ -545,21 +551,48 @@ function importData(data) {
   });
 }
 
+/** The collection's current records as [id, json] pairs; reused until something in it changes. */
+function getView(collection) {
+  collection.view ||= collection.order.map((id) => [id, collection.byId.get(id).json]);
+  return collection.view;
+}
+
+/**
+ * Adds data[name], which is parsed on first use but shows the records as they were when readDb() ran.
+ * The audit log is the exception: it grows with every action and is only ever appended to outside
+ * writeDb(), so its state is taken on first use instead of being listed again for each request.
+ */
+function defineLazyCollection(data, name, snapshot) {
+  const view = name === "auditLogs" ? null : getView(cache.collections.get(name));
+  const takeSnapshot = () => {
+    snapshot.collections.set(name, new Map(view || getView(cache.collections.get(name))));
+  };
+  const setValue = (value) =>
+    Object.defineProperty(data, name, { value, writable: true, enumerable: true, configurable: true });
+
+  Object.defineProperty(data, name, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      takeSnapshot();
+      const records = [...snapshot.collections.get(name).values()].map((json) => JSON.parse(json));
+      setValue(records);
+      return records;
+    },
+    set(value) {
+      takeSnapshot();
+      setValue(value);
+    },
+  });
+}
+
 function readDb() {
   ensureStorage();
   const data = {};
   const snapshot = { collections: new Map(), meta: new Map() };
 
-  for (const [name, collection] of cache.collections) {
-    const records = new Array(collection.order.length);
-    const snapshotRecords = new Map();
-    collection.order.forEach((id, index) => {
-      const { json } = collection.byId.get(id);
-      records[index] = JSON.parse(json);
-      snapshotRecords.set(id, json);
-    });
-    data[name] = records;
-    snapshot.collections.set(name, snapshotRecords);
+  for (const name of cache.collections.keys()) {
+    defineLazyCollection(data, name, snapshot);
   }
 
   for (const [key, json] of cache.meta) {
@@ -579,7 +612,12 @@ function writeDb(data) {
   const nextSnapshot = { collections: new Map(), meta: new Map(snapshot.meta) };
 
   transaction(() => {
-    Object.entries(data).forEach(([key, value]) => {
+    Object.keys(data).forEach((key) => {
+      if (Object.getOwnPropertyDescriptor(data, key).get) {
+        // This request never touched the collection, so there is nothing to save.
+        return;
+      }
+      const value = data[key];
       if (Array.isArray(value)) {
         const previous = snapshot.collections.get(key) || new Map();
         nextSnapshot.collections.set(key, mergeCollection(key, value, previous, now, inserted));
@@ -646,6 +684,25 @@ function appendAuditLog({ userId, action, entityType, entityId, req, metadata })
   });
 }
 
+/** Deletes audit log entries older than the given ISO date. Returns how many were removed. */
+function removeAuditLogsBefore(date) {
+  ensureStorage();
+  const collection = getCollection("auditLogs");
+  const expired = collection.order.filter((id) => {
+    const { createdAt } = JSON.parse(collection.byId.get(id).json);
+    return createdAt && createdAt < date;
+  });
+  if (!expired.length) {
+    return 0;
+  }
+
+  transaction(() => expired.forEach((id) => statements.deleteRecord.run("auditLogs", id)));
+  expired.forEach((id) => collection.byId.delete(id));
+  collection.order = collection.order.filter((id) => collection.byId.has(id));
+  collection.view = null;
+  return expired.length;
+}
+
 function getDatabase() {
   ensureStorage();
   return database;
@@ -666,6 +723,7 @@ module.exports = {
   writeDb,
   createId,
   appendAuditLog,
+  removeAuditLogsBefore,
   reserveCounterValue,
   getDatabase,
   closeStorage,
