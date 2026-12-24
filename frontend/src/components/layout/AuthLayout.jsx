@@ -46,6 +46,7 @@ export function AuthLayout({ children, wide = false, festive = false }) {
 
   return (
     <div className={isHoliday ? "auth-shell auth-shell--holiday" : "auth-shell"}>
+      {isHoliday ? <div className="auth-snow" aria-hidden="true" /> : null}
       <aside className="auth-aside">
         <div className="auth-aside-brand">
           <span className="sidebar-brand-mark auth-aside-mark">
