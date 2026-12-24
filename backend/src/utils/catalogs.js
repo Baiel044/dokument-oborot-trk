@@ -65,13 +65,6 @@ const REQUEST_TYPE_FIELDS = {
 };
 
 const REQUEST_STATUSES = [
-  "draft",
-  "submitted",
-  "pending",
-  "approved",
-  "returned",
-  "rejected",
-  "completed",
   "Долбоор",
   "Директор карап жатат",
   "Директор кол койду",
