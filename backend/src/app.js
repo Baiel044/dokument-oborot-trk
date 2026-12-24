@@ -5,7 +5,13 @@ const helmet = require("helmet");
 const path = require("path");
 const { ensureStorage } = require("./data/store");
 const { CORS_ORIGIN, FRONTEND_DIST_DIR, IS_PRODUCTION, TRUST_PROXY, UPLOAD_DIR } = require("./utils/config");
-const { loginLimiter, passwordResetLimiter, verificationLimiter, registrationLimiter } = require("./middleware/rateLimits");
+const {
+  loginLimiter,
+  passwordResetConfirmLimiter,
+  passwordResetLimiter,
+  registrationLimiter,
+  verificationLimiter,
+} = require("./middleware/rateLimits");
 
 const authRoutes = require("./routes/auth");
 const usersRoutes = require("./routes/users");
@@ -104,6 +110,7 @@ app.use("/api/verify", verificationLimiter, verifyRoutes);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/register", registrationLimiter);
 app.use("/api/auth/forgot-password", passwordResetLimiter);
+app.use("/api/auth/reset-password", passwordResetConfirmLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/messages", messagesRoutes);

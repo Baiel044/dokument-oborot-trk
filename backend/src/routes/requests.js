@@ -1,346 +1,39 @@
 const express = require("express");
 const fs = require("fs");
-const multer = require("multer");
 const path = require("path");
+const multer = require("multer");
 const { authenticate } = require("../middleware/auth");
-const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
-const { UPLOAD_DIR } = require("../utils/config");
-const { removeUploadOnFailure } = require("../middleware/uploads");
+const { uploadDocumentFile } = require("../middleware/documentUpload");
+const { appendAuditLog, createId, readDb, writeDb } = require("../data/store");
 const { getRoleTitle, normalizeRequestStatus } = require("../utils/catalogs");
-const { generateOfficialRequestPdf } = require("../utils/officialPdf");
+const { UPLOAD_DIR } = require("../utils/config");
+const { requestDueDate } = require("../utils/deadlines");
 const { getOrCreateDocumentNumber } = require("../utils/documentNumbering");
-const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile } = require("../utils/uploadValidation");
 const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
+const { generateOfficialRequestPdf } = require("../utils/officialPdf");
 const { getRequestFields, parseRequestDetails } = require("../utils/requestDetails");
-const { requestDeadlineState, requestDueDate } = require("../utils/deadlines");
-const { amountInWords, amountWithWords } = require("../utils/numberWords");
+const {
+  STATUS_COMPLETED,
+  STATUS_DIRECTOR_REVIEW,
+  STATUS_DIRECTOR_SIGNED,
+  STATUS_DRAFT,
+  STATUS_REJECTED,
+  STATUS_RETURNED,
+  STATUS_TO_ACADEMIC_OFFICE,
+  STATUS_TO_ACCOUNTING,
+  STATUS_TO_HR,
+  applyRequestFilters,
+  buildRouteStep,
+  canViewRequest,
+  decorateRequest,
+  getRequestTargetPath,
+  normalizeRequest,
+  notifyUsers,
+  parseSubmittedStatus,
+  upsertOfficialDocument,
+} = require("../utils/requestWorkflow");
 
 const router = express.Router();
-
-const STATUS_DRAFT = "Долбоор";
-const STATUS_DIRECTOR_REVIEW = "Директор карап жатат";
-const STATUS_DIRECTOR_SIGNED = "Директор кол койду";
-const STATUS_TO_ACADEMIC_OFFICE = "Окуу бөлүмүнө жөнөтүлдү";
-const STATUS_TO_HR = "Кадрлар бөлүмүнө жөнөтүлдү";
-const STATUS_TO_ACCOUNTING = "Бухгалтерияга жөнөтүлдү";
-const STATUS_RETURNED = "Окутуучуга кайтарылды";
-const STATUS_REJECTED = "Четке кагылды";
-const STATUS_COMPLETED = "Аткарылды";
-
-function buildSafeFileName(originalName) {
-  const extension = path.extname(originalName).toLowerCase();
-  const baseName = path.basename(originalName, extension);
-  const safeBaseName = baseName
-    .normalize("NFKD")
-    .replace(/[^\x00-\x7F]/g, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-
-  return `${Date.now()}-${safeBaseName || "document"}${extension}`;
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (_req, file, cb) => {
-    cb(null, buildSafeFileName(file.originalname));
-  },
-});
-
-const upload = multer({
-  storage,
-  fileFilter: (_req, file, cb) => {
-    if (!DOCUMENT_EXTENSIONS.includes(path.extname(file.originalname).toLowerCase()) || !isAllowedDocumentFile(file)) {
-      cb(new Error("PDF, Word жана Excel файлдары гана уруксат берилет."));
-      return;
-    }
-
-    cb(null, true);
-  },
-  limits: {
-    fileSize: 15 * 1024 * 1024,
-  },
-});
-
-function normalizeRequest(request, users) {
-  const normalizedStatus = normalizeRequestStatus(request.status || STATUS_DIRECTOR_REVIEW);
-  const currentRecipientRole =
-    request.currentRecipientRole ||
-    (normalizedStatus === STATUS_TO_ACADEMIC_OFFICE
-      ? "ACADEMIC_OFFICE"
-      : normalizedStatus === STATUS_TO_HR
-      ? "HR"
-      : normalizedStatus === STATUS_TO_ACCOUNTING
-        ? "ACCOUNTANT"
-        : normalizedStatus === STATUS_COMPLETED || normalizedStatus === STATUS_REJECTED
-          ? null
-        : normalizedStatus === STATUS_RETURNED || normalizedStatus === STATUS_DRAFT
-          ? "TEACHER"
-          : "DIRECTOR");
-
-  const currentRecipientUser =
-    currentRecipientRole === "TEACHER"
-      ? users.find((user) => user.id === request.userId)
-      : users.find((user) => user.roleCode === currentRecipientRole);
-
-  return {
-    ...request,
-    status: normalizedStatus,
-    type: request.type || "Окутуучунун кайрылуусу",
-    documentTitle: request.documentTitle || request.type || "Кызматтык кайрылуу",
-    initialRecipientRole: request.initialRecipientRole || "DIRECTOR",
-    currentRecipientRole,
-    currentRecipientTitle: currentRecipientRole ? getRoleTitle(currentRecipientRole) : null,
-    currentRecipientUserId: currentRecipientUser?.id || null,
-    directorSignature: request.directorSignature || null,
-    officialDocument: request.officialDocument || null,
-    isOfficial: Boolean(request.isOfficial || request.officialDocument),
-    attachment: request.attachment || null,
-    amount: typeof request.amount === "number" ? request.amount : null,
-    amountInWords: typeof request.amount === "number" ? amountInWords(request.amount) : "",
-    amountText: typeof request.amount === "number" ? amountWithWords(request.amount) : "",
-    items: Array.isArray(request.items) ? request.items : [],
-    destination: request.destination || "",
-    purpose: request.purpose || "",
-    studentGroup: request.studentGroup || "",
-    studentName: request.studentName || "",
-    studentReason: request.studentReason || "",
-    routeHistory: Array.isArray(request.routeHistory)
-      ? request.routeHistory.map((step) => ({
-          ...step,
-          status: normalizeRequestStatus(step.status),
-          actorRoleTitle: getRoleTitle(step.actorRoleCode),
-          targetRoleTitle: getRoleTitle(step.targetRoleCode),
-        }))
-      : [],
-  };
-}
-
-function decorateRequest(request, users) {
-  const { reminders, ...normalizedRequest } = normalizeRequest(request, users);
-  const author = users.find((user) => user.id === normalizedRequest.userId);
-
-  return {
-    ...normalizedRequest,
-    dueDate: normalizedRequest.dueDate || "",
-    deadlineState: requestDeadlineState(normalizedRequest),
-    authorName: author?.fullName || "Белгисиз",
-    authorRoleCode: author?.roleCode || null,
-    authorRoleTitle: author ? getRoleTitle(author.roleCode) : null,
-  };
-}
-
-function textValue(value) {
-  return String(value || "").toLowerCase();
-}
-
-function routeHistoryText(routeHistory) {
-  return (routeHistory || [])
-    .flatMap((step) => [
-      step.actorName,
-      step.actorRoleCode,
-      step.actorRoleTitle,
-      step.targetRoleCode,
-      step.targetRoleTitle,
-      step.status,
-      step.comment,
-      step.signatureName,
-    ])
-    .join(" ");
-}
-
-function matchesDateFilter(request, dateFrom, dateTo) {
-  if (!dateFrom && !dateTo) {
-    return true;
-  }
-
-  const requestTime = new Date(request.updatedAt || request.createdAt).getTime();
-  if (Number.isNaN(requestTime)) {
-    return false;
-  }
-
-  if (dateFrom) {
-    const fromTime = new Date(`${dateFrom}T00:00:00`).getTime();
-    if (!Number.isNaN(fromTime) && requestTime < fromTime) {
-      return false;
-    }
-  }
-
-  if (dateTo) {
-    const toTime = new Date(`${dateTo}T23:59:59`).getTime();
-    if (!Number.isNaN(toTime) && requestTime > toTime) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-function applyRequestFilters(requests, query) {
-  const status = String(query.status || "").trim();
-  const normalizedStatus = status ? normalizeRequestStatus(status) : "";
-  const type = String(query.type || "").trim();
-  const recipientRole = String(query.recipientRole || "").trim();
-  const official = String(query.official || "").trim();
-  const search = String(query.q || "").trim().toLowerCase();
-  const dateFrom = String(query.dateFrom || "").trim();
-  const dateTo = String(query.dateTo || "").trim();
-
-  return requests.filter((request) => {
-    if (normalizedStatus && request.status !== normalizedStatus) {
-      return false;
-    }
-
-    if (type && request.type !== type) {
-      return false;
-    }
-
-    if (recipientRole && request.currentRecipientRole !== recipientRole) {
-      return false;
-    }
-
-    if (official === "true" && !request.isOfficial) {
-      return false;
-    }
-
-    if (official === "false" && request.isOfficial) {
-      return false;
-    }
-
-    if (!matchesDateFilter(request, dateFrom, dateTo)) {
-      return false;
-    }
-
-    if (!search) {
-      return true;
-    }
-
-    const searchableText = [
-      request.documentTitle,
-      request.type,
-      request.reason,
-      request.comment,
-      request.destination,
-      request.purpose,
-      request.studentGroup,
-      request.studentName,
-      request.studentReason,
-      ...(request.items || []).map((item) => item.name),
-      request.status,
-      request.authorName,
-      request.authorRoleTitle,
-      request.currentRecipientRole,
-      request.currentRecipientTitle,
-      request.directorComment,
-      request.completedComment,
-      request.attachment?.fileName,
-      request.officialDocument?.fileName,
-      request.officialDocument?.originalTitle,
-      routeHistoryText(request.routeHistory),
-    ]
-      .map(textValue)
-      .join(" ");
-
-    return searchableText.includes(search);
-  });
-}
-
-function canViewRequest(user, request) {
-  if (request.userId === user.id) {
-    return true;
-  }
-
-  if (["DIRECTOR", "ADMIN"].includes(user.roleCode)) {
-    return true;
-  }
-
-  if (request.currentRecipientRole === user.roleCode) {
-    return true;
-  }
-
-  return request.routeHistory.some(
-    (step) => step.actorUserId === user.id || step.targetRoleCode === user.roleCode
-  );
-}
-
-function parseSubmittedStatus(status) {
-  const normalizedStatus = normalizeRequestStatus(status);
-  return normalizedStatus === STATUS_DRAFT ? STATUS_DRAFT : STATUS_DIRECTOR_REVIEW;
-}
-
-function buildRouteStep({ actor, status, targetRoleCode, comment, signatureName }) {
-  return {
-    id: createId("route"),
-    actorUserId: actor.id,
-    actorName: actor.fullName,
-    actorRoleCode: actor.roleCode,
-    actorRoleTitle: getRoleTitle(actor.roleCode),
-    status: normalizeRequestStatus(status),
-    targetRoleCode,
-    targetRoleTitle: getRoleTitle(targetRoleCode),
-    comment: comment || "",
-    signatureName: signatureName || "",
-    createdAt: new Date().toISOString(),
-  };
-}
-
-function notifyUsers(db, userIds, title, text, createdAt, targetPath = "/requests") {
-  userIds.filter(Boolean).forEach((userId) => {
-    db.notifications.unshift({
-      id: createId("notif"),
-      userId,
-      title,
-      text,
-      targetPath,
-      isRead: false,
-      createdAt,
-    });
-  });
-}
-
-function getRequestTargetPath(requestId) {
-  return `/requests?request=${encodeURIComponent(requestId)}`;
-}
-
-function upsertOfficialDocument(db, request, director, officialDocument, now) {
-  const existingDocument = db.documents.find((item) => item.sourceRequestId === request.id);
-  const numberInfo = getOrCreateDocumentNumber(db, "statements", existingDocument || officialDocument);
-
-  db.documents = db.documents.filter((item) => item.sourceRequestId !== request.id);
-  db.documents.unshift({
-    id: createId("doc"),
-    ...numberInfo,
-    title: request.documentTitle,
-    filePath: officialDocument.filePath,
-    fileName: officialDocument.originalTitle || officialDocument.fileName,
-    uploadedBy: director.id,
-    category: "statements",
-    description: request.reason,
-    createdAt: now,
-    updatedAt: now,
-    sourceRequestId: request.id,
-    isOfficial: true,
-    status: "approved",
-    approvedBy: director.id,
-    approvedAt: now,
-    digitalSignature: {
-      signedBy: request.directorSignature?.signedBy || director.fullName,
-      signedByUserId: director.id,
-      signedByRole: director.roleCode,
-      signedAt: request.directorSignature?.signedAt || now,
-      verificationMethod: request.directorSignature?.type || "EDS",
-    },
-    officialDocument: {
-      fileName: officialDocument.fileName,
-      filePath: officialDocument.filePath,
-      originalTitle: officialDocument.originalTitle,
-      mimeType: officialDocument.mimeType,
-      generatedAt: officialDocument.generatedAt,
-      documentNumber: numberInfo.documentNumber,
-    },
-  });
-}
 
 router.get("/", authenticate, (req, res) => {
   const db = readDb();
@@ -366,7 +59,7 @@ router.get("/", authenticate, (req, res) => {
   res.json({ requests });
 });
 
-router.post("/", authenticate, removeUploadOnFailure, upload.single("attachment"), (req, res) => {
+router.post("/", authenticate, uploadDocumentFile("attachment"), (req, res) => {
   if (!["TEACHER", "ADMIN"].includes(req.user.roleCode)) {
     return res.status(403).json({ message: "Кайрылууну түзүү окутуучуга гана жеткиликтүү." });
   }
@@ -492,7 +185,7 @@ function requireRequestEditPermission(req, res, next) {
   return next();
 }
 
-router.put("/:id", authenticate, requireRequestEditPermission, removeUploadOnFailure, upload.single("attachment"), (req, res) => {
+router.put("/:id", authenticate, requireRequestEditPermission, uploadDocumentFile("attachment"), (req, res) => {
   const db = readDb();
   const requestIndex = db.requests.findIndex((item) => item.id === req.params.id);
 

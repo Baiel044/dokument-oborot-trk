@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 32 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 110 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (32 тест)
+npm test                   # backend тесттери (110 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -78,7 +78,7 @@ npm run backup             # колго backup (сервер токтоп тур
 ## Коопсуздук эрежелери (бузбаңыз)
 - **Токендер:** `utils/sessions.js` → `isTokenCurrent`. Колдонуучу бөгөттөлсө, өчүрүлсө же сырсөзү алмашса (`passwordChangedAt`), эски токендер жараксыз болот. Сырсөз алмаштырган колдонуучунун өзүнө `PUT /api/users/me/password` жаңы токен кайтарат.
 - **WebSocket:** колдонуучу ар бир кирген кабарда жана ар бир жеткирүүдө кайра текшерилет. Бир кабар 64 KB'дан ашпайт.
-- **Файл жүктөө:** укук multer'ге **чейин** текшерилет. Жүктөө роуттарында `removeUploadOnFailure` multer'ден мурун турат.
+- **Файл жүктөө:** укук multer'ге **чейин** текшерилет. Жүктөө роуттарында `removeUploadOnFailure` multer'ден мурун турат. Андан кийин `verifyUploadContent` файлдын ичин (magic bytes) текшерет.
 - **Документ өчүрүү:** бекитилген же расмий документти директор/админ гана өчүрө алат. Файлдар `removeUnreferencedFiles` аркылуу өчүрүлөт, башка документ же арыз колдонуп жаткан файлга тийилбейт.
 - **Расмий PDF:** директор же админ тарабынан, `approved` же `completed` абалындагы документ үчүн гана түзүлөт.
 - **CSV экспорт:** `escapeCsvValue` формула белгилерин (`= + - @`) коргойт. Жаңы CSV түзсөңүз, ушул функцияны колдонуңуз.
@@ -111,6 +111,8 @@ npm run backup             # колго backup (сервер токтоп тур
 | `TELEGRAM_BOT_TOKEN` | @BotFather берген токен. Жок болсо, бот өчүк, Профилде «бот туташтырыла элек» деп жазылат |
 | `TELEGRAM_BOT_USERNAME` | Боттун логини (`@`сиз). Милдеттүү эмес, жок болсо `getMe` аркылуу алынат |
 | `TELEGRAM_API_URL` | Тест үчүн гана: Telegram API'синин дареги (демейки `https://api.telegram.org`) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Сырсөздү калыбына келтирүү каттары (resend.com, HTTPS API: Railway Hobby SMTP'ни жабат). Экөө тең болбосо, суроо администраторго билдирме болуп барат |
+| `RESEND_API_URL` | Тест үчүн гана: Resend API'синин дареги |
 
 Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдонулат). Бул маани **build учурунда** кодго кошулат, ошондуктан өзгөргөндөн кийин Vercel'де Redeploy керек.
 
@@ -161,8 +163,8 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] Merge'ден кийин production'до бекитилген документтин расмий PDF'ин ачып, кирилл тамгалары туура чыкканын текшерүү.
 
 ### Коопсуздук
-- [ ] «Сырсөздү унуттум» азыр админге билдирме гана жөнөтөт. Email аркылуу калыбына келтирүү жок.
-- [ ] Жүктөлгөн файлдын түрү браузер берген MIME менен гана текшерилет. Файлдын ичин (magic bytes) текшерүү жок.
+- [ ] Railway'ге `RESEND_API_KEY` жана `EMAIL_FROM` коюу (DEPLOY.md). Код даяр, ансыз «Сырсөздү унуттум» админге гана билдирме жөнөтөт.
+- [x] Жүктөлгөн файлдын ичи да текшерилет (`verifyUploadContent`).
 - [ ] Токен `localStorage`'да жана WebSocket URL'инде (`?token=`) берилет. Келечекте httpOnly cookie'ге өтүүнү карап көрүү керек.
 
 ### Инфраструктура
@@ -170,15 +172,15 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] Railway Volume'дун өзүнүн backup'тарын күйгүзүү.
 
 ### Код сапаты
-- [ ] Чоң файлдарды майда бөлүктөргө бөлүү: `DocumentsPage.jsx` (~1350 сап), `RequestsPage.jsx` (~1150), `routes/documents.js` (~1250), `routes/requests.js` (~930).
-- [ ] Документ жана арыз workflow'су (статус өтүүлөрү, маршруттоо), номерлөө жана файлга кирүү укугу үчүн дагы тесттер жазуу.
+- [x] Чоң файлдар бөлүндү: `utils/documentWorkflow.js`, `documentOfficialPdf.js`, `requestWorkflow.js`, `routes/letterheadTemplate.js`, `middleware/documentUpload.js`; frontend'де `pages/documents/*`, `pages/requests/*`.
+- [x] Workflow, номерлөө жана файлга кирүү укугу `test/workflow.test.js` менен текшерилет.
 - [ ] `localization.js` жана беттердеги `copyByLanguage` котормолорун бир жерге чогултуу.
-- [ ] `RequestsPage.jsx:101` ичинде эски бузулган статустарды таануу үчүн атайын mojibake саптары калтырылган. Эски маалымат тазаланса, аларды алып салса болот.
+- [ ] `requestUtils.js` (`isUnreadableText`) ичинде эски бузулган статустарды таануу үчүн атайын mojibake саптары калтырылган. Эски маалымат тазаланса, аларды алып салса болот.
 - [ ] Кабарлар баракчасы эски `/api/messages` суроолорун ар 5 секундда кайталайт (AppShell badges). WebSocket'ке толук өтсө болот.
 
 ### Каалоо боюнча
-- [ ] Түнкү тема (dark mode), токендер буга даяр.
-- [ ] Toast-билдирмелер («Сакталды», «Жөнөтүлдү»).
+- [x] Түнкү тема: `utils/theme.js`, `ThemeToggle`, түстөр `styles.css` → `:root[data-theme="dark"]`. Ак тексттин астындагы фон үчүн `--color-*-fill` токендерин колдонуңуз.
+- [x] Toast-билдирмелер (`ToastContext`).
 
 ## Иштөө тартиби
 - Өзгөртүүлөр өзүнчө branch'та жасалат → push → GitHub'да PR → колдонуучу Merge басат.

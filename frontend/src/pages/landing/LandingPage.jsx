@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../../components/ui/LanguageSwitcher";
+import { ThemeToggle } from "../../components/ui/ThemeToggle";
 import { LogoOrbit } from "./LogoOrbit";
 
 // three.js is large, so the 3D background loads separately and only on this page.
@@ -421,6 +422,7 @@ export function LandingPage() {
               ))}
             </nav>
             <div className="landing-header-actions">
+              <ThemeToggle />
               <LanguageSwitcher compact />
               <Link to="/login" className="btn btn-primary btn-sm">
                 <LogIn size={16} />

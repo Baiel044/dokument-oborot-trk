@@ -1,0 +1,229 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const http = require("http");
+
+const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "eduflow-workflow-"));
+process.env.DATA_DIR = path.join(TEST_DIR, "data");
+process.env.UPLOAD_DIR = path.join(TEST_DIR, "uploads");
+
+const app = require("../src/app");
+const store = require("../src/data/store");
+
+const REVIEW = "Директор карап жатат";
+const SIGNED = "Директор кол койду";
+const RETURNED = "Окутуучуга кайтарылды";
+const REJECTED = "Четке кагылды";
+const COMPLETED = "Аткарылды";
+const PASSWORDS = {
+  admin: "admin123",
+  director: "director123",
+  teacher: "teacher123",
+  academic: "academic123",
+  hr: "hr123456",
+  accountant: "account123",
+};
+
+let server;
+let baseUrl;
+const tokens = {};
+
+async function call(method, url, user, body) {
+  const isForm = body instanceof FormData;
+  const response = await fetch(baseUrl + url, {
+    method,
+    headers: {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...(user ? { Authorization: `Bearer ${tokens[user]}` } : {}),
+    },
+    body: isForm ? body : body && JSON.stringify(body),
+  });
+  const text = await response.text();
+  const isJson = (response.headers.get("content-type") || "").includes("json");
+  return { status: response.status, data: isJson ? JSON.parse(text) : text };
+}
+
+before(async () => {
+  server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  for (const [username, password] of Object.entries(PASSWORDS)) {
+    tokens[username] = (await call("POST", "/api/auth/login", null, { username, password })).data.token;
+  }
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  store.closeStorage();
+  fs.rmSync(TEST_DIR, { recursive: true, force: true });
+});
+
+function form(field, fields) {
+  const data = new FormData();
+  Object.entries(fields).forEach(([key, value]) => data.append(key, value));
+  data.append(field, new Blob(["%PDF-1.4\n%test\n"], { type: "application/pdf" }), "file.pdf");
+  return data;
+}
+
+async function createDocument(fields = {}, user = "teacher") {
+  const { status, data } = await call(
+    "POST",
+    "/api/documents",
+    user,
+    form("file", { title: "Workflow", category: "orders", ...fields })
+  );
+  assert.equal(status, 201);
+  return data.document;
+}
+
+async function createRequest(fields = {}) {
+  const { status, data } = await call(
+    "POST",
+    "/api/requests",
+    "teacher",
+    form("attachment", { type: "Башка", documentTitle: "Арыз", reason: "Себеп", ...fields })
+  );
+  assert.equal(status, 201, data.message);
+  return data.request;
+}
+
+const setDocumentStatus = (id, user, status, comment) =>
+  call("PATCH", `/api/documents/${id}/status`, user, { status, comment });
+const setRequestStatus = (id, user, body) => call("PUT", `/api/requests/${id}/status`, user, body);
+const openFile = (user, filePath) => call("GET", `/api/files/${path.basename(filePath)}`, user);
+
+test("a document goes from draft to completed, and every step is recorded", async () => {
+  const { id, status } = await createDocument();
+  assert.equal(status, "draft");
+
+  assert.equal((await setDocumentStatus(id, "teacher", "submitted")).data.document.currentRecipientRole, "DIRECTOR");
+  assert.equal((await setDocumentStatus(id, "teacher", "pending")).status, 403);
+  assert.equal((await setDocumentStatus(id, "director", "pending")).status, 200);
+  assert.equal((await setDocumentStatus(id, "teacher", "approved")).status, 403);
+
+  const approved = await setDocumentStatus(id, "director", "approved");
+  assert.equal(approved.status, 200);
+  assert.ok(approved.data.officialPdf.fileName, "approval creates the official PDF");
+  assert.equal(approved.data.document.currentRecipientRole, null);
+
+  const completed = await setDocumentStatus(id, "teacher", "completed");
+  assert.deepEqual(
+    completed.data.document.routeHistory.map((step) => step.status),
+    ["draft", "submitted", "pending", "approved", "completed"]
+  );
+});
+
+test("a returned document can be sent again; a rejected one is final", async () => {
+  const { id } = await createDocument({ status: "submitted" });
+  await setDocumentStatus(id, "director", "pending");
+  const returned = await setDocumentStatus(id, "director", "returned", "Оңдоңуз");
+  assert.equal(returned.data.document.currentRecipientRole, "TEACHER");
+  assert.equal(returned.data.document.returnComment, "Оңдоңуз");
+
+  assert.equal((await setDocumentStatus(id, "teacher", "submitted")).status, 200);
+  await setDocumentStatus(id, "director", "pending");
+  assert.equal((await setDocumentStatus(id, "director", "rejected")).status, 200);
+  for (const status of ["submitted", "pending", "approved", "completed"]) {
+    assert.equal((await setDocumentStatus(id, "admin", status)).status, 400, status);
+  }
+});
+
+test("steps of the document workflow cannot be skipped, even by an administrator", async () => {
+  const { id } = await createDocument();
+  for (const status of ["pending", "approved", "returned", "completed", "unknown"]) {
+    assert.equal((await setDocumentStatus(id, "admin", status)).status, 400, status);
+  }
+  assert.equal((await call("POST", `/api/documents/${id}/approve`, "teacher")).status, 403);
+  assert.equal((await setDocumentStatus("missing", "admin", "submitted")).status, 404);
+});
+
+test("documents are numbered per category without gaps or repeats", async () => {
+  const documents = await Promise.all([1, 2, 3].map(() => createDocument({ category: "certificates" })));
+  const numbers = documents.map((document) => document.documentNumber).sort();
+  const first = Number(numbers[0].split("/")[1]);
+  assert.deepEqual(numbers, [0, 1, 2].map((step) => `№3/${first + step}`));
+
+  // Deleting the newest document does not free its number.
+  const newest = documents.find((document) => document.documentNumber === numbers[2]);
+  assert.equal((await call("DELETE", `/api/documents/${newest.id}`, "teacher")).status, 200);
+  assert.equal((await createDocument({ category: "certificates" })).documentNumber, `№3/${first + 3}`);
+});
+
+test("a request is signed, sent to HR and completed there", async () => {
+  const request = await createRequest();
+  assert.equal(request.status, REVIEW);
+
+  assert.equal((await setRequestStatus(request.id, "teacher", { status: SIGNED })).status, 403);
+  assert.equal((await setRequestStatus(request.id, "director", { nextRoleCode: "HR" })).status, 400);
+
+  const signed = (await setRequestStatus(request.id, "director", { status: SIGNED })).data.request;
+  assert.equal(signed.status, SIGNED);
+  assert.ok(signed.directorSignature.signatureCode);
+  assert.match(signed.officialDocument.documentNumber, /^№1\/\d+$/);
+
+  assert.equal((await setRequestStatus(request.id, "director", { nextRoleCode: "NOBODY" })).status, 400);
+  const sent = (await setRequestStatus(request.id, "director", { status: "Кадрлар бөлүмүнө жөнөтүлдү" })).data.request;
+  assert.equal(sent.currentRecipientRole, "HR");
+
+  assert.equal((await call("PUT", `/api/requests/${request.id}/complete`, "accountant", {})).status, 403);
+  const completed = await call("PUT", `/api/requests/${request.id}/complete`, "hr", { comment: "Даяр" });
+  assert.equal(completed.data.request.status, COMPLETED);
+  assert.equal(completed.data.request.currentRecipientRole, null);
+});
+
+test("a returned request can be corrected and sent again; one under review cannot be edited", async () => {
+  const { id } = await createRequest();
+  const edit = () => call("PUT", `/api/requests/${id}`, "teacher", { reason: "Оңдолгон себеп" });
+  assert.equal((await edit()).status, 400);
+
+  const returned = (await setRequestStatus(id, "director", { status: RETURNED, directorComment: "Оңдоңуз" })).data.request;
+  assert.equal(returned.currentRecipientRole, "TEACHER");
+  assert.equal((await call("PUT", `/api/requests/${id}`, "hr", { reason: "x" })).status, 403);
+  assert.equal((await edit()).data.request.reason, "Оңдолгон себеп");
+
+  assert.equal((await call("PUT", `/api/requests/${id}/submit`, "hr", {})).status, 403);
+  assert.equal((await call("PUT", `/api/requests/${id}/submit`, "teacher", {})).data.request.status, REVIEW);
+  assert.equal((await call("PUT", `/api/requests/${id}/submit`, "teacher", {})).status, 400);
+});
+
+test("a rejected request leaves the director and cannot be signed or completed", async () => {
+  const { id } = await createRequest();
+  assert.equal((await setRequestStatus(id, "director", { status: REJECTED })).data.request.currentRecipientRole, null);
+  assert.equal((await setRequestStatus(id, "director", { status: SIGNED })).status, 400);
+  assert.equal((await call("PUT", `/api/requests/${id}/complete`, "director", {})).status, 400);
+});
+
+test("a request file opens for its author and the current department only", async () => {
+  const request = await createRequest();
+  const file = request.attachment.filePath;
+  assert.equal((await openFile(null, file)).status, 401);
+  assert.equal((await openFile("teacher", file)).status, 200);
+  assert.equal((await openFile("director", file)).status, 200);
+  assert.equal((await openFile("accountant", file)).status, 403);
+
+  await setRequestStatus(request.id, "director", { status: SIGNED });
+  await setRequestStatus(request.id, "director", { nextRoleCode: "ACCOUNTANT", status: "Бухгалтерияга жөнөтүлдү" });
+  assert.equal((await openFile("accountant", file)).status, 200);
+  assert.equal((await openFile("academic", file)).status, 403);
+  assert.equal((await openFile("teacher", "unknown.pdf")).status, 404);
+});
+
+test("a document file opens for a colleague only after the document is assigned to them", async () => {
+  const document = await createDocument();
+  assert.equal((await openFile("accountant", document.filePath)).status, 403);
+  assert.equal((await call("GET", `/api/documents/${document.id}`, "accountant")).status, 403);
+
+  const recipientId = store.readDb().users.find((user) => user.username === "accountant").id;
+  const body = { recipientId, assignmentType: "review" };
+  assert.equal((await call("POST", `/api/documents/${document.id}/assign`, "teacher", body)).status, 403);
+  const assigned = await call("POST", `/api/documents/${document.id}/assign`, "director", body);
+  assert.equal(assigned.status, 201);
+  assert.equal((await openFile("accountant", document.filePath)).status, 200);
+
+  const url = `/api/documents/${document.id}/assignments/${assigned.data.document.assignments[0].id}/status`;
+  assert.equal((await call("PUT", url, "academic", { status: "read" })).status, 403);
+  assert.equal((await call("PUT", url, "accountant", { status: "completed" })).status, 200);
+});
