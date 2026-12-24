@@ -3,7 +3,7 @@ import { RequestTypeFields, getTypeFields } from "./RequestTypeFields";
 import { RequestTypeOptions } from "./RequestTypeOptions";
 import { DIRECTOR_REVIEW_STATUS, DOCUMENT_ACCEPT, DRAFT_STATUS } from "./requestUtils";
 
-export function RequestCreateForm({ form, errors, error, catalogs, groupFromProfile, onChange, onSubmit }) {
+export function RequestCreateForm({ form, errors, error, catalogs, groupFromProfile, onChange, onSubmit, onCancel, cancelLabel }) {
   const { language, t } = useLanguage();
 
   return (
@@ -89,9 +89,14 @@ export function RequestCreateForm({ form, errors, error, catalogs, groupFromProf
 
       {error ? <p className="form-error">{error}</p> : null}
 
-      <button className="primary-button" type="submit">
-        {t("requests.send")}
-      </button>
+      <div className="inline-actions">
+        <button className="primary-button" type="submit">
+          {t("requests.send")}
+        </button>
+        <button className="ghost-button" type="button" onClick={onCancel}>
+          {cancelLabel}
+        </button>
+      </div>
     </form>
   );
 }

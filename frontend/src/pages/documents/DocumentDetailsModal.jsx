@@ -40,7 +40,7 @@ export function DocumentDetailsModal({ document, labels, pdf, onClose, onOpenFil
           </div>
           <div>
             <span>{labels.date}</span>
-            <strong>{formatDate(document.createdAt, language) || labels.noMark}</strong>
+            <strong>{formatDate(document.createdAt) || labels.noMark}</strong>
           </div>
           <div>
             <span>{labels.category}</span>
@@ -64,7 +64,7 @@ export function DocumentDetailsModal({ document, labels, pdf, onClose, onOpenFil
               {document.routeHistory.map((step) => (
                 <article key={step.id || `${step.status}-${step.createdAt}`}>
                   <strong>{labels.actions[step.action] || labels.statuses[step.status] || step.action || labels.status}</strong>
-                  <span>{formatDate(step.createdAt, language)}</span>
+                  <span>{formatDate(step.createdAt)}</span>
                   <p>
                     {step.userName || labels.author}
                     {step.userRole ? ` (${translateRole(step.userRole, language)})` : ""}

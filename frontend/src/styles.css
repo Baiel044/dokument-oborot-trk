@@ -6194,3 +6194,57 @@ input[type="radio"] {
     z-index: 2;
   }
 }
+
+/* ---------- Pagination ---------- */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.pagination > span {
+  margin-right: auto;
+}
+
+.pagination .ghost-button {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+}
+
+/* ---------- Landing header on phones: the full name has to fit ---------- */
+
+@media (max-width: 480px) {
+  .landing-header .landing-header-inner,
+  .landing-header .landing-header-actions,
+  .landing-header .landing-brand {
+    gap: var(--space-2);
+  }
+
+  .landing-header .landing-container {
+    padding-inline: var(--space-3);
+  }
+
+  .landing-header .landing-brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .landing-header .sidebar-brand-name {
+    font-size: var(--font-size-md);
+  }
+
+  .landing-header .btn {
+    padding-inline: 10px;
+  }
+
+  .landing-header .lang-switcher-btn {
+    padding-inline: 8px;
+  }
+}

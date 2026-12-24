@@ -4,6 +4,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
+import { getLocale } from "../../utils/localization";
 
 const ALLOWED_NOTIFICATION_PATHS = new Set([
   "/",
@@ -50,12 +51,12 @@ function getSafeNotificationTarget(targetPath) {
   }
 }
 
-function formatDate(value, language) {
+function formatDate(value) {
   if (!value) {
     return "";
   }
 
-  return new Intl.DateTimeFormat(language === "ru" ? "ru-RU" : "ky-KG", {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -235,7 +236,7 @@ export function NotificationsPage() {
                     <strong>{title}</strong>
                     {text ? <small>{text}</small> : null}
                   </button>
-                  <time>{formatDate(item.createdAt, language)}</time>
+                  <time>{formatDate(item.createdAt)}</time>
                   {!item.isRead ? <span className="notification-card__dot" /> : null}
                 </article>
               );

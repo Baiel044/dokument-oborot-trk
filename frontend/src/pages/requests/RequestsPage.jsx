@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Pagination } from "../../components/ui/Pagination";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { useDialog } from "../../context/DialogContext";
@@ -25,6 +26,8 @@ import {
   readableText,
 } from "./requestUtils";
 
+const PAGE_SIZE = 20;
+
 export function RequestsPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
@@ -33,6 +36,10 @@ export function RequestsPage() {
   const [searchParams] = useSearchParams();
   const targetRequestId = searchParams.get("request") || "";
   const [requests, setRequests] = useState([]);
+  const [total, setTotal] = useState(0);
+  // Page 0: not chosen yet, the server opens the page with the request from the link.
+  const [page, setPage] = useState(0);
+  const [isCreating, setIsCreating] = useState(searchParams.get("new") === "1");
   const [requestTypes, setRequestTypes] = useState([]);
   const [requestTypeGroups, setRequestTypeGroups] = useState([]);
   const [requestTypeFields, setRequestTypeFields] = useState(null);
@@ -52,6 +59,9 @@ export function RequestsPage() {
   const [editFieldErrors, setEditFieldErrors] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
+  const [editError, setEditError] = useState("");
+  const lastLoad = useRef(0);
+  const [shownPage, setShownPage] = useState(1);
   const [requestsLoaded, setRequestsLoaded] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [deleteError, setDeleteError] = useState("");
@@ -95,7 +105,20 @@ export function RequestsPage() {
     filters.query,
     filters.dateFrom,
     filters.dateTo,
+    page,
+    targetRequestId,
   ]);
+
+  // A link to another request opens the page that contains it.
+  useEffect(() => {
+    setPage(0);
+  }, [targetRequestId]);
+
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setIsCreating(true);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setForm((current) => {
@@ -140,10 +163,28 @@ export function RequestsPage() {
     if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
     if (filters.dateTo) params.set("dateTo", filters.dateTo);
 
-    const requestsUrl = params.toString() ? `/api/requests?${params.toString()}` : "/api/requests";
+    params.set("limit", PAGE_SIZE);
+    if (page) {
+      params.set("page", page);
+    } else if (targetRequestId) {
+      params.set("focus", targetRequestId);
+    }
+
+    // A slow answer to an earlier filter must not replace the newer list.
+    lastLoad.current += 1;
+    const load = lastLoad.current;
     try {
-      const [requestsData, catalogs] = await Promise.all([api.get(requestsUrl), api.get("/api/meta/catalogs")]);
+      const [requestsData, catalogs] = await Promise.all([
+        api.get(`/api/requests?${params.toString()}`),
+        api.get("/api/meta/catalogs"),
+      ]);
+      if (load !== lastLoad.current) {
+        return;
+      }
       setRequests(requestsData.requests);
+      setTotal(requestsData.total ?? requestsData.requests.length);
+      setPage((current) => (current ? requestsData.page || 1 : current));
+      setShownPage(requestsData.page || 1);
       setRequestTypes(catalogs.requestTypes);
       setRequestTypeGroups(catalogs.requestTypeGroups || []);
       setRequestTypeFields(catalogs.requestTypeFields || null);
@@ -182,10 +223,12 @@ export function RequestsPage() {
   }
 
   function updateFilter(name, value) {
+    setPage(1);
     setFilters((current) => ({ ...current, [name]: value }));
   }
 
   function resetFilters() {
+    setPage(1);
     setFilters({
       status: "",
       type: "",
@@ -224,6 +267,7 @@ export function RequestsPage() {
       await api.post("/api/requests", payload);
       setForm(createInitialForm(language, user));
       setFieldErrors({});
+      setIsCreating(false);
       toast.success(t("requests.success"));
       loadPage();
       window.dispatchEvent(new Event("app:badges-refresh"));
@@ -325,7 +369,7 @@ export function RequestsPage() {
   }
 
   function startEditRequest(requestItem) {
-    setError("");
+    setEditError("");
     setEditingRequestId(requestItem.id);
     setEditForm(createEditForm(requestItem));
     setEditFieldErrors({});
@@ -339,12 +383,12 @@ export function RequestsPage() {
 
   async function saveEditedRequest(event, requestItem) {
     event.preventDefault();
-    setError("");
+    setEditError("");
 
     const validationErrors = validateRequestForm(editForm);
     if (Object.keys(validationErrors).length) {
       setEditFieldErrors(validationErrors);
-      setError(t("requests.fillRequired"));
+      setEditError(t("requests.fillRequired"));
       return;
     }
 
@@ -367,7 +411,7 @@ export function RequestsPage() {
       toast.success(labels.editSuccess);
       loadPage();
     } catch (submitError) {
-      setError(submitError.message);
+      setEditError(submitError.message);
     }
   }
 
@@ -408,8 +452,8 @@ export function RequestsPage() {
 
     try {
       await api.delete(`/api/requests/${deleteCandidate.id}`);
-      setRequests((current) => current.filter((item) => item.id !== deleteCandidate.id));
       setDeleteCandidate(null);
+      loadPage();
       toast.success(t("toast.requestDeleted"));
       window.dispatchEvent(new Event("app:badges-refresh"));
     } catch (submitError) {
@@ -480,12 +524,10 @@ export function RequestsPage() {
   }
 
   async function openRequestFile(filePath) {
-    setError("");
-
     try {
       await api.openFile(filePath);
-    } catch (submitError) {
-      setError(submitError.message);
+    } catch (openError) {
+      toast.error(openError.message);
     }
   }
 
@@ -505,7 +547,7 @@ export function RequestsPage() {
 
   return (
     <div className="page-stack">
-      {canCreateAppeal ? (
+      {canCreateAppeal && isCreating ? (
         <RequestCreateForm
           form={form}
           errors={fieldErrors}
@@ -514,19 +556,21 @@ export function RequestsPage() {
           groupFromProfile={user.curatorGroup || ""}
           onChange={updateField}
           onSubmit={handleSubmit}
+          onCancel={() => setIsCreating(false)}
+          cancelLabel={labels.cancelEdit}
         />
       ) : null}
 
       <section className="panel requests-list-panel">
         <div className="panel__header requests-list-panel__header">
           <h3>{labels.listTitle}</h3>
-          {canCreateAppeal ? (
-            <button className="primary-button request-create-button" type="submit" form="request-create-form">
+          {canCreateAppeal && !isCreating ? (
+            <button className="primary-button request-create-button" type="button" onClick={() => setIsCreating(true)}>
               {labels.createNew}
             </button>
           ) : null}
           <span className="tag">
-            {labels.found}: {requestsLoaded ? requests.length : "…"}
+            {labels.found}: {requestsLoaded ? total : "…"}
           </span>
         </div>
 
@@ -568,6 +612,7 @@ export function RequestsPage() {
                   item={item}
                   form={editForm}
                   errors={editFieldErrors}
+                  error={editError}
                   catalogs={catalogs}
                   labels={labels}
                   onChange={updateEditField}
@@ -580,6 +625,7 @@ export function RequestsPage() {
         ) : (
           <EmptyState title={t("requests.noDocuments")} text={t("requests.noDocumentsText")} />
         )}
+        <Pagination page={shownPage} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
       </section>
 
       {deleteCandidate ? (

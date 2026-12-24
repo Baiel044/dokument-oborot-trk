@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
 import { sendRealtime, subscribeRealtime } from "../../services/realtime";
-import { translateDepartment } from "../../utils/localization";
+import { getLocale, translateDepartment } from "../../utils/localization";
 
 // A fallback only: the WebSocket reports new messages at once.
 const MESSAGES_REFRESH_MS = 60_000;
@@ -433,7 +433,7 @@ export function MessagesPage() {
                     <p>{text}</p>
                     {item.readAt ? (
                       <p className="muted-text">
-                        {labels.readAt}: {new Date(item.readAt).toLocaleString(language === "ru" ? "ru-RU" : "ky-KG")}
+                        {labels.readAt}: {new Date(item.readAt).toLocaleString(getLocale())}
                       </p>
                     ) : null}
                   </div>

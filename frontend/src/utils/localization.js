@@ -760,6 +760,10 @@ export function translateDocumentCategory(value, language) {
   return DOCUMENT_CATEGORY_TITLES[value]?.[language] || value;
 }
 
-export function getLocale(language) {
-  return language === "ru" ? "ru-RU" : "ky-KG";
+/**
+ * Locale for dates and times in both languages: 24.12.2026, 15:05. Browsers have no Kyrgyz locale data
+ * and would silently fall back to the American 12/24/2026, 3:05 PM.
+ */
+export function getLocale() {
+  return "ru-RU";
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { Pagination } from "../../components/ui/Pagination";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -24,6 +25,8 @@ import {
   getOfficialPdfDownloadName,
   hasOfficialPdf,
 } from "./documentUtils";
+
+const PAGE_SIZE = 20;
 
 export function DocumentsPage() {
   const { user } = useAuth();
@@ -58,6 +61,7 @@ export function DocumentsPage() {
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(1);
   const [documentsLoading, setDocumentsLoading] = useState(true);
   const [form, setForm] = useState({
     title: "",
@@ -69,6 +73,10 @@ export function DocumentsPage() {
   useEffect(() => {
     loadPage();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [openCategory, activeStatusFilter, searchTerm]);
 
   useEffect(() => {
     if (!targetDocumentId) {
@@ -458,6 +466,9 @@ export function DocumentsPage() {
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(normalizedSearch));
   });
+  // Deleting the last document of the last page moves back one page.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredDocuments.length / PAGE_SIZE)));
+  const firstIndex = (currentPage - 1) * PAGE_SIZE;
 
   function chooseStatusFilter(status) {
     setActiveStatusFilter(status);
@@ -549,9 +560,7 @@ export function DocumentsPage() {
                 {labels.templateCurrent}:{" "}
                 {letterheadTemplate?.exists
                   ? `${letterheadTemplate.fileName} · ${labels.templateUpdatedAt}: ${formatDate(
-                      letterheadTemplate.updatedAt,
-                      language
-                    )}`
+                      letterheadTemplate.updatedAt)}`
                   : labels.templateMissing}
               </p>
             </div>
@@ -642,11 +651,11 @@ export function DocumentsPage() {
               <span>{labels.action}</span>
             </div>
 
-            {filteredDocuments.map((item, index) => (
+            {filteredDocuments.slice(firstIndex, firstIndex + PAGE_SIZE).map((item, index) => (
               <DocumentRow
                 key={item.id}
                 item={item}
-                index={index}
+                index={firstIndex + index}
                 highlighted={targetDocumentId === item.id}
                 labels={labels}
                 pdf={pdf}
@@ -661,6 +670,7 @@ export function DocumentsPage() {
                 onDelete={() => setDeleteCandidate(item)}
               />
             ))}
+            <Pagination page={currentPage} pageSize={PAGE_SIZE} total={filteredDocuments.length} onChange={setPage} />
           </div>
         ) : (
           <EmptyState title={t("documents.noDocuments")} text={t("documents.noDocumentsText")} />

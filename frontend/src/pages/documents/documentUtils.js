@@ -1,3 +1,5 @@
+import { getLocale } from "../../utils/localization";
+
 export const DEFAULT_CATEGORY = "statements";
 // Value of the "category" URL parameter that lists every document regardless of its folder.
 export const ALL_CATEGORIES = "all";
@@ -6,12 +8,12 @@ const APPROVED_STATUS_VALUES = ["approved", "approved_by_director", "accepted", 
 const PENDING_STATUS_VALUES = ["pending", "waiting", "review", "sent", "read", "күт", "кароодо", "карап жатат", "на рассмотрении"];
 const RETURNED_STATUS_VALUES = ["returned", "rejected", "кайтарылды", "четке кагылды", "возвращено", "отклонено"];
 
-export function formatDate(value, language) {
+export function formatDate(value) {
   if (!value) {
     return "";
   }
 
-  return new Intl.DateTimeFormat(language === "ru" ? "ru-RU" : "ky-KG", {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -58,6 +60,11 @@ export function getDocumentStatusGroup(document) {
 function getOfficialPdf(document) {
   if (typeof document.officialPdf === "string") {
     return { filePath: document.officialPdf };
+  }
+
+  // A signed request already has its letter as the official PDF.
+  if (document.sourceRequestId && document.officialDocument?.filePath) {
+    return document.officialDocument;
   }
 
   if (document.officialPdf?.filePath || document.officialPdf?.downloadPath || document.officialPdf?.fileName) {

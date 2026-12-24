@@ -22,12 +22,12 @@ function readableText(value, fallback) {
   return text && !isUnreadableText(text) ? text : fallback;
 }
 
-function formatDate(value, language) {
+function formatDate(value) {
   if (!value) {
     return "";
   }
 
-  return new Intl.DateTimeFormat(getLocale(language), {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -228,10 +228,12 @@ export function DashboardPage() {
             <CalendarDays size={16} aria-hidden="true" />
             {formatDashboardDate(today, language)}
           </span>
-          <Link className="btn btn-primary" to="/requests">
-            <Plus size={18} aria-hidden="true" />
-            {copy.newRequest}
-          </Link>
+          {user.roleCode === "TEACHER" ? (
+            <Link className="btn btn-primary" to="/requests?new=1">
+              <Plus size={18} aria-hidden="true" />
+              {copy.newRequest}
+            </Link>
+          ) : null}
         </div>
       </section>
 
@@ -314,7 +316,7 @@ export function DashboardPage() {
                           {translateRequestStatus(item.status, language)}
                         </span>
                       </td>
-                      <td className="text-secondary mono-num">{formatDate(item.createdAt || item.updatedAt, language)}</td>
+                      <td className="text-secondary mono-num">{formatDate(item.createdAt || item.updatedAt)}</td>
                       <td className="table-actions">
                         <Link
                           className="btn btn-ghost btn-icon btn-sm"
@@ -361,7 +363,7 @@ export function DashboardPage() {
                           </span>
                           {meta ? <span className="list-item-meta">{meta}</span> : null}
                         </span>
-                        <time className="list-item-time">{formatDate(item.createdAt, language)}</time>
+                        <time className="list-item-time">{formatDate(item.createdAt)}</time>
                       </Link>
                     </li>
                   );
@@ -392,7 +394,7 @@ export function DashboardPage() {
                         <span className="list-item-title">{readableText(item.title, copy.notifications)}</span>
                         {item.text ? <span className="list-item-meta">{item.text}</span> : null}
                       </span>
-                      <time className="list-item-time">{formatDate(item.createdAt, language)}</time>
+                      <time className="list-item-time">{formatDate(item.createdAt)}</time>
                     </Link>
                   </li>
                 ))}

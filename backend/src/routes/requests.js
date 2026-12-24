@@ -29,6 +29,7 @@ const {
   getRequestTargetPath,
   normalizeRequest,
   notifyUsers,
+  paginateRequests,
   parseSubmittedStatus,
   upsertOfficialDocument,
 } = require("../utils/requestWorkflow");
@@ -56,7 +57,7 @@ router.get("/", authenticate, (req, res) => {
 
   requests = applyRequestFilters(requests, req.query);
   requests.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
-  res.json({ requests });
+  res.json(paginateRequests(requests, req.query));
 });
 
 router.post("/", authenticate, uploadDocumentFile("attachment"), (req, res) => {

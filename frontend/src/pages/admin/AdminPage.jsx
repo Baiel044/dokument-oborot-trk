@@ -640,7 +640,7 @@ export function AdminPage() {
                   </small>
                 ) : null}
               </span>
-              <strong>{new Date(item.createdAt).toLocaleString(getLocale(language))}</strong>
+              <strong>{new Date(item.createdAt).toLocaleString(getLocale())}</strong>
             </div>
           ))}
         </article>

@@ -139,7 +139,7 @@ export function DocumentRow({
           {officialPdfExists ? <span className="tag tag--green">{labels.pdfReady}</span> : null}
           {item.overdue ? <span className="tag tag--red">{t("deadline.overdue")}</span> : null}
         </span>
-        <span>{formatDate(item.createdAt, language)}</span>
+        <span>{formatDate(item.createdAt)}</span>
         <span className="documents-table__actions">
           <button
             className="icon-button documents-action-button documents-action-button--view"
@@ -164,7 +164,7 @@ export function DocumentRow({
                 onOpenFile(item.filePath);
               }}
             >
-              ◉
+              <DocumentActionIcon type="file" />
             </button>
           ) : (
             <span className="tag">{labels.noFile}</span>
@@ -180,7 +180,7 @@ export function DocumentRow({
                 onDelete();
               }}
             >
-              −
+              <DocumentActionIcon type="delete" />
             </button>
           ) : null}
         </span>

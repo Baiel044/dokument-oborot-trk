@@ -197,6 +197,27 @@ function applyRequestFilters(requests, query) {
   });
 }
 
+const MAX_PAGE_SIZE = 100;
+
+/**
+ * Cuts one page out of the sorted list when the client asks for a page size ("limit").
+ * "focus" is a request id: the page that contains it is returned, so links from notifications find it.
+ */
+function paginateRequests(requests, query) {
+  const limit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 0, 0), MAX_PAGE_SIZE);
+  if (!limit) {
+    return { requests, total: requests.length };
+  }
+
+  const pageCount = Math.max(1, Math.ceil(requests.length / limit));
+  const focusIndex = query.focus ? requests.findIndex((request) => request.id === query.focus) : -1;
+  const page =
+    focusIndex >= 0
+      ? Math.floor(focusIndex / limit) + 1
+      : Math.min(Math.max(Number.parseInt(query.page, 10) || 1, 1), pageCount);
+  return { requests: requests.slice((page - 1) * limit, page * limit), total: requests.length, page };
+}
+
 function canViewRequest(user, request) {
   if (request.userId === user.id) {
     return true;
@@ -310,6 +331,7 @@ module.exports = {
   getRequestTargetPath,
   normalizeRequest,
   notifyUsers,
+  paginateRequests,
   parseSubmittedStatus,
   upsertOfficialDocument,
 };
