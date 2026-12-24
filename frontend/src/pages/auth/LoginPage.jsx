@@ -6,8 +6,8 @@ import { useLanguage } from "../../context/LanguageContext";
 import { AuthLayout } from "../../components/layout/AuthLayout";
 
 const headingByLanguage = {
-  ru: { title: "Вход в систему", subtitle: "Введите логин или email и пароль, чтобы продолжить." },
-  ky: { title: "Системага кирүү", subtitle: "Улантуу үчүн логиниңизди же email жана сырсөздү жазыңыз." },
+  ru: { title: "Вход в систему", subtitle: "Введите логин или email и пароль, чтобы продолжить.", forgot: "Забыли пароль?" },
+  ky: { title: "Системага кирүү", subtitle: "Улантуу үчүн логиниңизди же email жана сырсөздү жазыңыз.", forgot: "Сырсөздү унуттуңузбу?" },
 };
 
 // Demo accounts are only offered in local development builds.
@@ -99,6 +99,9 @@ export function LoginPage() {
         </button>
       </form>
 
+      <p className="auth-switch">
+        <Link to="/forgot-password">{heading.forgot}</Link>
+      </p>
       <p className="auth-switch">
         {t("login.noAccount")} <Link to="/register">{t("login.registerLink")}</Link>
       </p>

@@ -31,6 +31,13 @@ const passwordResetLimiter = limiter({
   message: "Өтө көп суроо. Бир сааттан кийин кайра аракет кылыңыз.",
 });
 
+// Submitting the new password: a separate counter, so a mistyped password does not use up the emails.
+const passwordResetConfirmLimiter = limiter({
+  windowMinutes: 15,
+  limit: 10,
+  message: "Өтө көп аракет. 15 мүнөттөн кийин кайра аракет кылыңыз.",
+});
+
 // Public document check: enough for people scanning QR codes, too few to guess codes.
 const verificationLimiter = limiter({
   windowMinutes: 15,
@@ -38,4 +45,4 @@ const verificationLimiter = limiter({
   message: "Өтө көп текшерүү. Бир аздан кийин кайра аракет кылыңыз.",
 });
 
-module.exports = { loginLimiter, registrationLimiter, passwordResetLimiter, verificationLimiter };
+module.exports = { loginLimiter, registrationLimiter, passwordResetLimiter, passwordResetConfirmLimiter, verificationLimiter };

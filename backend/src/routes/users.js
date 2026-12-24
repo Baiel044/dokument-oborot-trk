@@ -6,6 +6,7 @@ const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
 const { authenticate } = require("../middleware/auth");
 const { comparePassword, hashPassword, sanitizeUser, signToken } = require("../utils/auth");
 const { DEPARTMENTS, ROLES, getDepartmentTitle, getRoleTitle } = require("../utils/catalogs");
+const { clearResetToken } = require("../utils/passwordReset");
 const { UPLOAD_DIR } = require("../utils/config");
 const { verifyUploadContent } = require("../utils/uploadValidation");
 const { removeUploadOnFailure } = require("../middleware/uploads");
@@ -210,6 +211,7 @@ router.put("/me/password", authenticate, async (req, res) => {
 
   user.passwordHash = await hashPassword(newPassword);
   user.passwordChangedAt = new Date().toISOString();
+  clearResetToken(user);
   writeDb(db);
 
   appendAuditLog({
@@ -464,6 +466,7 @@ router.put("/:id", authenticate, async (req, res) => {
     }
     target.passwordHash = await hashPassword(password);
     target.passwordChangedAt = new Date().toISOString();
+    clearResetToken(target);
   }
 
   if (target.status === "active" && !target.approvedAt) {
