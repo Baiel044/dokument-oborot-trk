@@ -5985,7 +5985,59 @@ input[type="radio"] {
   padding: 60px var(--space-6);
   /* The hat hangs over the edge of the card and must not widen the page. */
   overflow-x: clip;
-  background: var(--color-surface) url("/holiday/snowflakes.webp") center top / 1000px 760px;
+  position: relative;
+  background: var(--color-surface);
+}
+
+/* Two layers of the same seamless pattern: near flakes fall faster than the far ones, both sway a little. */
+.auth-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-snow::before,
+.auth-snow::after {
+  --tile: 760px;
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--tile)) -40px 0;
+  background: url("/holiday/snowflakes.webp") center top / auto var(--tile);
+  animation: auth-snow-fall 38s linear infinite, auth-snow-sway 9s ease-in-out infinite alternate;
+  will-change: transform, translate;
+}
+
+.auth-snow::after {
+  --tile: 456px;
+  background-position-x: 37%;
+  opacity: 0.55;
+  animation-duration: 44s, 13s;
+  animation-direction: normal, alternate-reverse;
+}
+
+/* One full tile, so the loop has no visible seam. */
+@keyframes auth-snow-fall {
+  to {
+    translate: 0 var(--tile);
+  }
+}
+
+@keyframes auth-snow-sway {
+  from {
+    transform: translateX(-28px);
+  }
+
+  to {
+    transform: translateX(28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-snow::before,
+  .auth-snow::after {
+    animation: none !important;
+  }
 }
 
 :root[data-theme="dark"] .auth-shell--holiday {
@@ -5994,6 +6046,7 @@ input[type="radio"] {
 
 .auth-shell--holiday .auth-aside,
 .auth-shell--holiday .auth-main {
+  z-index: 1;
   box-shadow: 0 18px 50px rgba(16, 24, 40, 0.16);
 }
 
@@ -6054,10 +6107,6 @@ input[type="radio"] {
   }
 
   /* The blue part is on top here, so the hat sits on its corner. */
-  .auth-shell--holiday {
-    position: relative;
-  }
-
   .auth-shell--holiday .auth-main {
     position: static;
   }
