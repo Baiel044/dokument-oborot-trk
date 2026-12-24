@@ -257,3 +257,13 @@ test("menu badges count only the user's own unread messages and notifications", 
   await call("PUT", "/api/notifications/read-all", "hr", {});
   assert.equal((await badges("hr")).unreadNotifications, 0);
 });
+
+test("the status filter lists each request status once, without English aliases", async () => {
+  const { requestStatuses } = (await call("GET", "/api/meta/catalogs", "director")).data;
+  assert.ok(requestStatuses.includes(REVIEW) && requestStatuses.includes(COMPLETED));
+  assert.deepEqual(requestStatuses.filter((status) => /[a-z]/i.test(status)), []);
+  // Old links and records with an English status are still understood.
+  const byAlias = (await call("GET", "/api/requests?status=pending", "admin")).data.requests;
+  const byStatus = (await call("GET", `/api/requests?status=${encodeURIComponent(REVIEW)}`, "admin")).data.requests;
+  assert.deepEqual(byAlias, byStatus);
+});
