@@ -1,456 +1,48 @@
 const express = require("express");
-const { PDFDocument } = require("pdf-lib");
-const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
 const { authenticate } = require("../middleware/auth");
-const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
-const { UPLOAD_DIR } = require("../utils/config");
-const { CUSTOM_TEMPLATE_DIR, getLetterheadTemplatePath } = require("../utils/letterhead");
-const { removeUploadOnFailure } = require("../middleware/uploads");
+const { uploadDocumentFile } = require("../middleware/documentUpload");
+const letterheadTemplateRoutes = require("./letterheadTemplate");
+const { appendAuditLog, createId, readDb, writeDb } = require("../data/store");
 const { DOCUMENT_CATEGORIES, normalizeDocumentCategory } = require("../utils/catalogs");
+const { collegeDate, formatDueDate, isDateString } = require("../utils/deadlines");
+const { createDocumentNumber } = require("../utils/documentNumbering");
 const {
-  OFFICIAL_PDF_LAYOUT_VERSION,
   generateLetterheadDocumentPdf,
   generateOfficialDocumentPdf,
 } = require("../utils/letterheadDocumentPdf");
-const { createDocumentNumber } = require("../utils/documentNumbering");
 const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
-const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile, isAllowedPdfFile, verifyUploadContent } = require("../utils/uploadValidation");
+const {
+  DEFAULT_DOCUMENT_STATUS,
+  DOCUMENT_STATUS_ACTIONS,
+  DOCUMENT_STATUS_TRANSITIONS,
+  addDocumentNotifications,
+  addInitialDocumentHistory,
+  appendDocumentRouteHistory,
+  buildDocumentRouteStep,
+  canAttachDocumentFile,
+  canChangeDocumentStatus,
+  canViewDocument,
+  decorateDocument,
+  getDocumentRecipientRole,
+  getDocumentStatus,
+  getEffectiveDocumentCategory,
+  normalizeDocumentStatus,
+  parseInitialDocumentStatus,
+} = require("../utils/documentWorkflow");
+const {
+  appendOfficialPdfAudit,
+  attachOfficialPdfToDocument,
+  buildOfficialPdfResponse,
+  getOfficialPdfRecord,
+  getUsableOfficialPdf,
+  isOfficialPdfCurrent,
+} = require("../utils/documentOfficialPdf");
 
 const router = express.Router();
 const ASSIGNMENT_TYPES = ["execution", "review"];
-const { assignmentDeadlineState, collegeDate, formatDueDate, isDateString } = require("../utils/deadlines");
 const ASSIGNMENT_STATUSES = ["sent", "read", "completed"];
-const DOCUMENT_API_STATUSES = ["draft", "submitted", "pending", "approved", "returned", "rejected", "completed"];
-const DEFAULT_DOCUMENT_STATUS = "draft";
-const INITIAL_DOCUMENT_STATUSES = ["draft", "submitted"];
-const DOCUMENT_STATUS_TRANSITIONS = {
-  draft: ["submitted"],
-  submitted: ["pending"],
-  pending: ["approved", "returned", "rejected"],
-  returned: ["submitted"],
-  approved: ["completed"],
-};
-const DOCUMENT_STATUS_ACTIONS = {
-  draft: "created",
-  submitted: "submitted",
-  pending: "sent_to_review",
-  approved: "approved",
-  returned: "returned",
-  rejected: "rejected",
-  completed: "completed",
-};
-
-function normalizeDocumentStatus(status) {
-  const normalized = String(status || "").trim().toLowerCase();
-  return DOCUMENT_API_STATUSES.includes(normalized) ? normalized : "";
-}
-
-function getDocumentStatus(document) {
-  const normalized = normalizeDocumentStatus(document.status);
-  if (normalized) {
-    return normalized;
-  }
-
-  const assignments = Array.isArray(document.assignments) ? document.assignments : [];
-  if (assignments.some((assignment) => assignment.status === "completed")) {
-    return "completed";
-  }
-
-  if (document.isOfficial || document.generatedOnLetterhead || document.sourceRequestId) {
-    return "approved";
-  }
-
-  return DEFAULT_DOCUMENT_STATUS;
-}
-
-function getDocumentRecipientRole(status) {
-  if (status === "submitted" || status === "pending") {
-    return "DIRECTOR";
-  }
-
-  if (status === "returned") {
-    return "TEACHER";
-  }
-
-  return null;
-}
-
-function decorateDocument(document, users) {
-  const uploader = users.find((user) => user.id === document.uploadedBy);
-  const signer = users.find((user) => user.id === document.approvedBy);
-  const isOfficial = Boolean(document.isOfficial || document.sourceRequestId);
-  const today = collegeDate();
-  const assignments = Array.isArray(document.assignments) ? document.assignments : [];
-  return {
-    ...document,
-    status: getDocumentStatus(document),
-    fileName: document.fileName || document.officialDocument?.originalTitle || document.officialDocument?.fileName || path.basename(document.filePath || ""),
-    isOfficial,
-    authorName: uploader?.fullName || document.authorName || "",
-    signedByName:
-      document.digitalSignature?.signedBy ||
-      document.directorSignature?.signedBy ||
-      signer?.fullName ||
-      "",
-    uploadedByName: uploader?.fullName || "Белгисиз",
-    routeHistory: Array.isArray(document.routeHistory) ? document.routeHistory : [],
-    // A document is overdue while any of its tasks is past its due date and not done.
-    overdue: assignments.some((assignment) => assignmentDeadlineState(assignment, today) === "overdue"),
-    assignments: assignments.map(({ reminders, ...assignment }) => {
-      const recipient = users.find((user) => user.id === assignment.recipientId);
-      const sender = users.find((user) => user.id === assignment.senderId);
-      return {
-        ...assignment,
-        dueDate: assignment.dueDate || "",
-        deadlineState: assignmentDeadlineState(assignment, today),
-        recipientName: recipient?.fullName || "Белгисиз",
-        senderName: sender?.fullName || "Белгисиз",
-      };
-    }),
-  };
-}
-
-function canViewDocument(user, document) {
-  if (["ADMIN", "DIRECTOR"].includes(user.roleCode)) {
-    return true;
-  }
-
-  if (document.uploadedBy === user.id) {
-    return true;
-  }
-
-  if (document.currentRecipientRole === user.roleCode) {
-    return true;
-  }
-
-  if (document.assignedRoleCode === user.roleCode || document.assignedToRole === user.roleCode) {
-    return true;
-  }
-
-  if (document.departmentId && document.departmentId === user.departmentId) {
-    return true;
-  }
-
-  const assignments = Array.isArray(document.assignments) ? document.assignments : [];
-  return assignments.some((assignment) => assignment.recipientId === user.id || assignment.senderId === user.id);
-}
-
-function isDocumentAssignmentParticipant(user, document) {
-  const assignments = Array.isArray(document.assignments) ? document.assignments : [];
-  return assignments.some((assignment) => assignment.recipientId === user.id || assignment.senderId === user.id);
-}
-
-function canChangeDocumentStatus(user, document, nextStatus) {
-  if (user.roleCode === "ADMIN") {
-    return true;
-  }
-
-  if (nextStatus === "submitted") {
-    return document.uploadedBy === user.id;
-  }
-
-  if (nextStatus === "pending") {
-    return user.roleCode === "DIRECTOR";
-  }
-
-  if (["approved", "returned", "rejected"].includes(nextStatus)) {
-    return user.roleCode === "DIRECTOR";
-  }
-
-  if (nextStatus === "completed") {
-    return user.roleCode === "DIRECTOR" || document.uploadedBy === user.id || isDocumentAssignmentParticipant(user, document);
-  }
-
-  return false;
-}
-
-function canAttachDocumentFile(user, document) {
-  return ["ADMIN", "DIRECTOR"].includes(user.roleCode) || document.uploadedBy === user.id;
-}
-
-function buildDocumentRouteStep({ user, status, action, comment, createdAt }) {
-  return {
-    id: createId("route"),
-    status,
-    action,
-    userId: user.id,
-    userName: user.fullName,
-    userRole: user.roleCode,
-    comment: comment || "",
-    createdAt,
-  };
-}
-
-function appendDocumentRouteHistory(document, step) {
-  document.routeHistory = Array.isArray(document.routeHistory) ? document.routeHistory : [];
-  document.routeHistory.push(step);
-}
-
-function getDirectorUserIds(db, excludedUserId) {
-  return db.users
-    .filter((user) => user.status === "active" && ["DIRECTOR", "ADMIN"].includes(user.roleCode) && user.id !== excludedUserId)
-    .map((user) => user.id);
-}
-
-const DOCUMENT_STATUS_LABELS = {
-  draft: "Долбоор",
-  submitted: "Жөнөтүлдү",
-  pending: "Каралууда",
-  approved: "Бекитилди",
-  returned: "Кайтарылды",
-  rejected: "Четке кагылды",
-  completed: "Аткарылды",
-};
-const DOCUMENT_STATUS_NOTIFICATION_TITLES = {
-  approved: "Документ бекитилди",
-  returned: "Документ кайтарылды",
-  rejected: "Документ четке кагылды",
-};
-
-function addDocumentNotifications(db, req, document, status, oldStatus, createdAt) {
-  const targetPath = `/documents?document=${encodeURIComponent(document.id)}`;
-  const documentTitle = document.title || document.fileName || document.documentNumber || "document";
-  const actorName = req.user.fullName || req.user.username || req.user.id;
-  const targets = new Set();
-  let title = "";
-  let text = "";
-
-  if (status === "submitted" || status === "pending") {
-    getDirectorUserIds(db, req.user.id).forEach((userId) => targets.add(userId));
-    title = "Документ кароого жөнөтүлдү";
-    text = `${actorName} "${documentTitle}" документин кароого жөнөттү.`;
-  } else if (["approved", "returned", "rejected"].includes(status)) {
-    if (document.uploadedBy && document.uploadedBy !== req.user.id) {
-      targets.add(document.uploadedBy);
-    }
-    title = DOCUMENT_STATUS_NOTIFICATION_TITLES[status];
-    text = `"${documentTitle}" документинин статусу: ${DOCUMENT_STATUS_LABELS[oldStatus] || oldStatus} → ${
-      DOCUMENT_STATUS_LABELS[status] || status
-    }.`;
-  } else if (status === "completed") {
-    if (document.uploadedBy && document.uploadedBy !== req.user.id) {
-      targets.add(document.uploadedBy);
-    }
-    getDirectorUserIds(db, req.user.id).forEach((userId) => targets.add(userId));
-    title = "Документ аткарылды";
-    text = `"${documentTitle}" документин ${actorName} аткарды.`;
-  }
-
-  targets.forEach((userId) => {
-    db.notifications.unshift({
-      id: createId("notif"),
-      userId,
-      title,
-      text,
-      targetPath,
-      isRead: false,
-      createdAt,
-    });
-  });
-}
-
-function parseInitialDocumentStatus(value) {
-  const status = normalizeDocumentStatus(value) || DEFAULT_DOCUMENT_STATUS;
-  return INITIAL_DOCUMENT_STATUSES.includes(status) ? status : "";
-}
-
-function addInitialDocumentHistory(document, user, status, comment, createdAt) {
-  document.routeHistory = [
-    buildDocumentRouteStep({
-      user,
-      status: DEFAULT_DOCUMENT_STATUS,
-      action: "created",
-      comment,
-      createdAt,
-    }),
-  ];
-
-  if (status !== DEFAULT_DOCUMENT_STATUS) {
-    appendDocumentRouteHistory(
-      document,
-      buildDocumentRouteStep({
-        user,
-        status,
-        action: DOCUMENT_STATUS_ACTIONS[status],
-        comment,
-        createdAt,
-      })
-    );
-  }
-}
-
-function getOfficialPdfRecord(document) {
-  if (typeof document.officialPdf === "string") {
-    return {
-      filePath: document.officialPdf,
-      fileName: path.basename(document.officialPdf),
-      originalTitle: document.title ? `${document.title}.pdf` : "official-document.pdf",
-      mimeType: "application/pdf",
-      isOfficial: true,
-      documentNumber: document.documentNumber || null,
-    };
-  }
-
-  return document.officialPdf || null;
-}
-
-function getUsableOfficialPdf(document) {
-  const officialPdf = getOfficialPdfRecord(document);
-  if (!officialPdf?.filePath) {
-    return null;
-  }
-
-  const absolutePath = path.join(UPLOAD_DIR, path.basename(officialPdf.filePath));
-  return fs.existsSync(absolutePath) ? officialPdf : null;
-}
-
-/** PDFs made with an older layout are regenerated instead of being served again. */
-function isOfficialPdfCurrent(officialPdf) {
-  return Number(officialPdf?.layoutVersion || 1) >= OFFICIAL_PDF_LAYOUT_VERSION;
-}
-
-function buildOfficialPdfResponse(officialPdf) {
-  if (!officialPdf) {
-    return null;
-  }
-
-  const fileName = officialPdf.fileName || path.basename(officialPdf.filePath || "");
-  return {
-    ...officialPdf,
-    fileName,
-    downloadPath: fileName ? `/api/files/${fileName}` : "",
-  };
-}
-
-function addOfficialPdfNotification(db, req, document, createdAt) {
-  if (!document.uploadedBy || document.uploadedBy === req.user.id) {
-    return;
-  }
-
-  db.notifications.unshift({
-    id: createId("notif"),
-    userId: document.uploadedBy,
-    title: "Официальный PDF готов",
-    text: `Для документа "${document.title || document.fileName || document.documentNumber || document.id}" сформирован официальный PDF.`,
-    targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
-    isRead: false,
-    createdAt,
-  });
-}
-
-async function attachOfficialPdfToDocument(db, req, document) {
-  const existingOfficialPdf = getUsableOfficialPdf(document);
-  if (existingOfficialPdf && isOfficialPdfCurrent(existingOfficialPdf)) {
-    return {
-      officialPdf: existingOfficialPdf,
-      generated: false,
-      reused: true,
-    };
-  }
-
-  const author = db.users.find((user) => user.id === document.uploadedBy) || null;
-  const director =
-    db.users.find((user) => user.id === document.approvedBy) ||
-    (req.user.roleCode === "DIRECTOR" ? req.user : null);
-  const now = new Date().toISOString();
-  const officialPdf = await generateOfficialDocumentPdf({
-    document: {
-      ...document,
-      status: getDocumentStatus(document),
-      routeHistory: Array.isArray(document.routeHistory) ? document.routeHistory : [],
-    },
-    author,
-    director,
-  });
-
-  document.officialPdf = officialPdf;
-  document.isOfficial = true;
-  document.officialPdfGeneratedAt = officialPdf.generatedAt;
-  document.updatedAt = now;
-  addOfficialPdfNotification(db, req, document, now);
-
-  return {
-    officialPdf,
-    generated: true,
-    reused: false,
-  };
-}
-
-function appendOfficialPdfAudit(req, document, officialPdf, metadata = {}) {
-  appendAuditLog({
-    userId: req.user.id,
-    action: "Official document PDF generated",
-    entityType: "document",
-    entityId: document.id,
-    req,
-    metadata: {
-      fileName: officialPdf.fileName,
-      filePath: officialPdf.filePath,
-      documentNumber: officialPdf.documentNumber || "without-number",
-      ...metadata,
-    },
-  });
-}
-
-function updateDocumentStatus(req, res, statusOverride) {
-  return updateDocumentStatusWorkflow(req, res, statusOverride);
-
-  const db = readDb();
-  const document = db.documents.find((item) => item.id === req.params.id);
-
-  if (!document) {
-    return res.status(404).json({ message: "Документ табылган жок." });
-  }
-
-  if (!canManageDocumentStatus(req.user, document)) {
-    return res.status(403).json({ message: "Документтин статусун өзгөртүүгө укук жетишсиз." });
-  }
-
-  const status = String(statusOverride || req.body.status || "").trim();
-  if (!DOCUMENT_API_STATUSES.includes(status)) {
-    return res.status(400).json({ message: "Документтин туура статусун тандаңыз." });
-  }
-
-  const now = new Date().toISOString();
-  const comment = String(req.body.comment || req.body.reason || "").trim();
-  document.status = status;
-  document.statusComment = comment || document.statusComment || "";
-  document.updatedAt = now;
-
-  if (status === "approved") {
-    document.approvedAt = document.approvedAt || now;
-    document.approvedBy = document.approvedBy || req.user.id;
-  }
-
-  if (status === "returned") {
-    document.returnedAt = now;
-    document.returnedBy = req.user.id;
-    document.returnComment = comment;
-  }
-
-  notifyDocumentOwner(
-    db,
-    req,
-    document,
-    "Документ статусу өзгөрдү",
-    `"${document.title}" документинин статусу: ${status}.`,
-    now
-  );
-
-  writeDb(db);
-  appendAuditLog({
-    userId: req.user.id,
-    action: "Документ статусу өзгөртүлдү",
-    entityType: "document",
-    entityId: document.id,
-    req,
-    metadata: { status, comment },
-  });
-
-  return res.json({ document: decorateDocument(document, db.users) });
-}
 
 async function updateDocumentStatusWorkflow(req, res, statusOverride) {
   const db = readDb();
@@ -581,111 +173,6 @@ async function updateDocumentStatusWorkflow(req, res, statusOverride) {
   return res.json(response);
 }
 
-function buildSafeFileName(originalName) {
-  const extension = path.extname(originalName).toLowerCase();
-  const baseName = path.basename(originalName, extension);
-  const safeBaseName = baseName
-    .normalize("NFKD")
-    .replace(/[^\x00-\x7F]/g, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-
-  return `${Date.now()}-${safeBaseName || "document"}${extension}`;
-}
-
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
-  filename: (_req, file, cb) => {
-    cb(null, buildSafeFileName(file.originalname));
-  },
-});
-
-const upload = multer({
-  storage,
-  fileFilter: (_req, file, cb) => {
-    if (!DOCUMENT_EXTENSIONS.includes(path.extname(file.originalname).toLowerCase()) || !isAllowedDocumentFile(file)) {
-      cb(new Error("PDF, Word жана Excel файлдары гана уруксат берилет."));
-      return;
-    }
-
-    cb(null, true);
-  },
-  limits: {
-    fileSize: 15 * 1024 * 1024,
-  },
-});
-
-const letterheadTemplateStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    fs.mkdirSync(CUSTOM_TEMPLATE_DIR, { recursive: true });
-    cb(null, CUSTOM_TEMPLATE_DIR);
-  },
-  // Written under a temporary name and swapped in only after it is verified to be a valid PDF.
-  filename: (_req, _file, cb) => cb(null, `upload-${Date.now()}.pdf`),
-});
-
-const uploadLetterheadTemplate = multer({
-  storage: letterheadTemplateStorage,
-  fileFilter: (_req, file, cb) => {
-    if (!isAllowedPdfFile(file)) {
-      cb(new Error("Фирмалык бланктын шаблону PDF форматында болушу керек."));
-      return;
-    }
-
-    cb(null, true);
-  },
-  limits: {
-    fileSize: 10 * 1024 * 1024,
-  },
-});
-
-function getEffectiveDocumentCategory(document) {
-  const normalizedCategory = normalizeDocumentCategory(document.category);
-  if (DOCUMENT_CATEGORIES.includes(normalizedCategory)) {
-    return normalizedCategory;
-  }
-
-  if (document.sourceRequestId || document.isOfficial) {
-    return "statements";
-  }
-
-  return document.category || "statements";
-}
-
-function getLetterheadTemplateInfo() {
-  const templatePath = getLetterheadTemplatePath();
-  if (!fs.existsSync(templatePath)) {
-    return {
-      exists: false,
-      fileName: "letterhead-template.pdf",
-      updatedAt: null,
-      size: 0,
-    };
-  }
-
-  const stats = fs.statSync(templatePath);
-  return {
-    exists: true,
-    fileName: "letterhead-template.pdf",
-    updatedAt: stats.mtime.toISOString(),
-    size: stats.size,
-  };
-}
-
-function canManageLetterheadTemplate(user) {
-  return ["ADMIN", "DIRECTOR"].includes(user.roleCode);
-}
-
-function requireLetterheadTemplateManager(req, res, next) {
-  if (!canManageLetterheadTemplate(req.user)) {
-    return res.status(403).json({ message: "Фирмалык бланктын шаблонун жаңыртууга укук жетишсиз." });
-  }
-
-  return next();
-}
-
 router.get("/", authenticate, (req, res) => {
   const db = readDb();
 
@@ -718,7 +205,7 @@ router.get("/", authenticate, (req, res) => {
   res.json({ documents });
 });
 
-router.post("/", authenticate, removeUploadOnFailure, upload.single("file"), verifyUploadContent, (req, res) => {
+router.post("/", authenticate, uploadDocumentFile("file"), (req, res) => {
   const db = readDb();
   const category = normalizeDocumentCategory(req.body.category);
   const initialStatus = parseInitialDocumentStatus(req.body.status);
@@ -848,61 +335,7 @@ router.post("/generate-letterhead", authenticate, async (req, res) => {
   }
 });
 
-router.get("/letterhead-template", authenticate, (req, res) => {
-  if (!canManageLetterheadTemplate(req.user)) {
-    return res.status(403).json({ message: "Фирмалык бланктын шаблонун көрүүгө укук жетишсиз." });
-  }
-
-  res.json({ template: getLetterheadTemplateInfo() });
-});
-
-router.get("/letterhead-template/file", authenticate, requireLetterheadTemplateManager, (req, res) => {
-  const templatePath = getLetterheadTemplatePath();
-  if (!fs.existsSync(templatePath)) {
-    return res.status(404).json({ message: "Фирмалык бланктын PDF шаблону жүктөлө элек." });
-  }
-
-  appendAuditLog({
-    userId: req.user.id,
-    action: "Фирмалык бланктын PDF шаблону ачылды",
-    entityType: "letterhead-template",
-    entityId: "letterhead-template.pdf",
-    req,
-  });
-
-  res.setHeader("Content-Disposition", 'inline; filename="letterhead-template.pdf"');
-  return res.sendFile(templatePath);
-});
-
-router.post(
-  "/letterhead-template",
-  authenticate,
-  requireLetterheadTemplateManager,
-  removeUploadOnFailure,
-  uploadLetterheadTemplate.single("template"),
-  async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: "PDF-шаблонду жүктөңүз." });
-  }
-
-  try {
-    await PDFDocument.load(fs.readFileSync(req.file.path));
-  } catch (_error) {
-    return res.status(400).json({ message: "Файл жарактуу PDF эмес же бузулган." });
-  }
-  fs.renameSync(req.file.path, path.join(CUSTOM_TEMPLATE_DIR, "letterhead-template.pdf"));
-
-  appendAuditLog({
-    userId: req.user.id,
-    action: "Фирмалык бланктын PDF шаблону жаңыртылды",
-    entityType: "letterhead-template",
-    entityId: "letterhead-template.pdf",
-    req,
-  });
-
-  res.json({ template: getLetterheadTemplateInfo() });
-  }
-);
+router.use("/letterhead-template", letterheadTemplateRoutes);
 
 router.get("/:id", authenticate, (req, res) => {
   const db = readDb();
@@ -1036,7 +469,7 @@ function requireAttachPermission(req, res, next) {
   return next();
 }
 
-router.post("/:id/files", authenticate, requireAttachPermission, removeUploadOnFailure, upload.single("file"), verifyUploadContent, (req, res) => {
+router.post("/:id/files", authenticate, requireAttachPermission, uploadDocumentFile("file"), (req, res) => {
   const db = readDb();
   const document = db.documents.find((item) => item.id === req.params.id);
 
