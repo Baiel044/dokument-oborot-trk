@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 110 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 108 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (110 тест)
+npm test                   # backend тесттери (108 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -111,8 +111,6 @@ npm run backup             # колго backup (сервер токтоп тур
 | `TELEGRAM_BOT_TOKEN` | @BotFather берген токен. Жок болсо, бот өчүк, Профилде «бот туташтырыла элек» деп жазылат |
 | `TELEGRAM_BOT_USERNAME` | Боттун логини (`@`сиз). Милдеттүү эмес, жок болсо `getMe` аркылуу алынат |
 | `TELEGRAM_API_URL` | Тест үчүн гана: Telegram API'синин дареги (демейки `https://api.telegram.org`) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Сырсөздү калыбына келтирүү каттары (resend.com, HTTPS API: Railway Hobby SMTP'ни жабат). Экөө тең болбосо, суроо администраторго билдирме болуп барат |
-| `RESEND_API_URL` | Тест үчүн гана: Resend API'синин дареги |
 
 Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдонулат). Бул маани **build учурунда** кодго кошулат, ошондуктан өзгөргөндөн кийин Vercel'де Redeploy керек.
 
@@ -163,7 +161,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] Merge'ден кийин production'до бекитилген документтин расмий PDF'ин ачып, кирилл тамгалары туура чыкканын текшерүү.
 
 ### Коопсуздук
-- [ ] Railway'ге `RESEND_API_KEY` жана `EMAIL_FROM` коюу (DEPLOY.md). Код даяр, ансыз «Сырсөздү унуттум» админге гана билдирме жөнөтөт.
+- «Сырсөздү унуттуңузбу?» администраторлорго билдирме жөнөтөт, жаңы сырсөздү алар Админ панелинен коёт. Email аркылуу калыбына келтирүү колдонуучунун чечими менен кошулбайт.
 - [x] Жүктөлгөн файлдын ичи да текшерилет (`verifyUploadContent`).
 - [ ] Токен `localStorage`'да жана WebSocket URL'инде (`?token=`) берилет. Келечекте httpOnly cookie'ге өтүүнү карап көрүү керек.
 

@@ -3,14 +3,6 @@ const { authenticate } = require("../middleware/auth");
 const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
 const { hashPassword, comparePassword, signToken, sanitizeUser } = require("../utils/auth");
 const { DEPARTMENTS, ROLES } = require("../utils/catalogs");
-const { PUBLIC_SITE_URL } = require("../utils/config");
-const { isEmailEnabled, sendEmail } = require("../utils/mailer");
-const {
-  RESET_TOKEN_TTL_MINUTES,
-  clearResetToken,
-  createResetToken,
-  findUserByResetToken,
-} = require("../utils/passwordReset");
 
 const router = express.Router();
 
@@ -223,66 +215,26 @@ router.post("/logout", authenticate, (req, res) => {
   res.json({ message: "Сеанс аяктады." });
 });
 
-function notifyAdminsAboutReset(userId) {
-  const db = readDb();
-  const user = db.users.find((item) => item.id === userId);
-  if (!user) {
-    return;
-  }
-
-  db.users
-    .filter((item) => item.roleCode === "ADMIN" && item.status === "active")
-    .forEach((admin) => {
-      db.notifications.unshift({
-        id: createId("notif"),
-        userId: admin.id,
-        title: "Сырсөздү калыбына келтирүү өтүнүчү",
-        text: `${user.fullName} сырсөздү калыбына келтирүүнү сурады.`,
-        targetPath: "/admin",
-        isRead: false,
-        createdAt: new Date().toISOString(),
-      });
-    });
-  writeDb(db);
-}
-
-async function emailResetLink(user, token) {
-  // The token sits after "#", which browsers never send to servers, so it stays out of access logs.
-  const link = `${PUBLIC_SITE_URL}/reset-password#${token}`;
-  try {
-    await sendEmail({
-      to: user.email,
-      subject: "EduFlow TRK: сырсөздү калыбына келтирүү / восстановление пароля",
-      text: [
-        `Саламатсызбы, ${user.fullName}!`,
-        `Жаңы сырсөз коюу үчүн бул шилтемени ачыңыз (${RESET_TOKEN_TTL_MINUTES} мүнөт жарактуу, бир жолу колдонулат):`,
-        link,
-        "Эгер муну сиз сурабасаңыз, катка көңүл бурбаңыз: сырсөзүңүз өзгөрбөйт.",
-        "",
-        `Чтобы задать новый пароль, откройте ссылку выше (действует ${RESET_TOKEN_TTL_MINUTES} минут, одноразовая).`,
-        "Если вы не запрашивали восстановление, просто проигнорируйте письмо.",
-      ].join("\n"),
-    });
-  } catch (error) {
-    console.error("[email] password reset failed:", error.message);
-    notifyAdminsAboutReset(user.id);
-  }
-}
-
 router.post("/forgot-password", (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const db = readDb();
   const user = db.users.find((item) => item.status === "active" && item.email.toLowerCase() === email);
 
   if (user) {
-    if (isEmailEnabled()) {
-      const token = createResetToken(user);
-      writeDb(db);
-      // Not awaited: the response time must not reveal whether the email exists.
-      emailResetLink(user, token).catch((error) => console.error("[email]", error.message));
-    } else {
-      notifyAdminsAboutReset(user.id);
-    }
+    db.users
+      .filter((item) => item.roleCode === "ADMIN" && item.status === "active")
+      .forEach((admin) => {
+        db.notifications.unshift({
+          id: createId("notif"),
+          userId: admin.id,
+          title: "Сырсөздү калыбына келтирүү өтүнүчү",
+          text: `${user.fullName} сырсөздү калыбына келтирүүнү сурады.`,
+          targetPath: "/admin",
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        });
+      });
+    writeDb(db);
     appendAuditLog({
       userId: user.id,
       action: "Сырсөздү калыбына келтирүү суралды",
@@ -293,44 +245,8 @@ router.post("/forgot-password", (req, res) => {
   }
 
   res.json({
-    message: isEmailEnabled()
-      ? "Эгер бул email системада болсо, ага сырсөздү калыбына келтирүү шилтемеси жөнөтүлдү."
-      : "Эгер email табылса, администраторго калыбына келтирүү боюнча билдирме жөнөтүлөт.",
+    message: "Эгер email табылса, администраторго калыбына келтирүү боюнча билдирме жөнөтүлөт.",
   });
-});
-
-router.post("/reset-password", async (req, res) => {
-  const newPassword = String(req.body.newPassword || "");
-
-  if (newPassword.length < 8) {
-    return res.status(400).json({ message: "Сырсөз кеминде 8 белгиден турушу керек." });
-  }
-
-  if (newPassword !== String(req.body.confirmPassword || "")) {
-    return res.status(400).json({ message: "Сырсөздөр дал келбейт." });
-  }
-
-  // Hashed first: from finding the token to deleting it nothing else runs, so it works only once.
-  const passwordHash = await hashPassword(newPassword);
-  const db = readDb();
-  const user = findUserByResetToken(db.users, req.body.token);
-  if (!user) {
-    return res.status(400).json({ message: "Шилтеме жараксыз же мөөнөтү өтүп кеткен. Жаңы шилтеме сураңыз." });
-  }
-
-  user.passwordHash = passwordHash;
-  user.passwordChangedAt = new Date().toISOString();
-  clearResetToken(user);
-  writeDb(db);
-  appendAuditLog({
-    userId: user.id,
-    action: "Сырсөз email аркылуу калыбына келтирилди",
-    entityType: "auth",
-    entityId: user.id,
-    req,
-  });
-
-  return res.json({ message: "Жаңы сырсөз сакталды. Эми системага кире аласыз." });
 });
 
 module.exports = router;

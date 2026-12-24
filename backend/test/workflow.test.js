@@ -227,3 +227,16 @@ test("a document file opens for a colleague only after the document is assigned 
   assert.equal((await call("PUT", url, "academic", { status: "read" })).status, 403);
   assert.equal((await call("PUT", url, "accountant", { status: "completed" })).status, 200);
 });
+
+test("a forgotten password is reported to the administrators, with the same answer for unknown emails", async () => {
+  const teacher = store.readDb().users.find((user) => user.username === "teacher");
+  const known = await call("POST", "/api/auth/forgot-password", null, { email: teacher.email });
+  const count = store.readDb().notifications.length;
+  assert.deepEqual(await call("POST", "/api/auth/forgot-password", null, { email: "nobody@example.test" }), known);
+  assert.equal(store.readDb().notifications.length, count);
+
+  const admin = store.readDb().users.find((user) => user.username === "admin");
+  const [notification] = store.readDb().notifications;
+  assert.equal(notification.userId, admin.id);
+  assert.ok(notification.text.startsWith(teacher.fullName));
+});
