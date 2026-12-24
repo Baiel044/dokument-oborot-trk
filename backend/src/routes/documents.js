@@ -16,6 +16,7 @@ const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
 const {
   DEFAULT_DOCUMENT_STATUS,
   DOCUMENT_STATUS_ACTIONS,
+  DOCUMENT_STATUS_LABELS,
   DOCUMENT_STATUS_TRANSITIONS,
   addDocumentNotifications,
   addInitialDocumentHistory,
@@ -49,24 +50,24 @@ async function updateDocumentStatusWorkflow(req, res, statusOverride) {
   const document = db.documents.find((item) => item.id === req.params.id);
 
   if (!document) {
-    return res.status(404).json({ message: "Document not found." });
+    return res.status(404).json({ message: "Документ табылган жок." });
   }
 
   const status = normalizeDocumentStatus(statusOverride || req.body.status);
   if (!status) {
-    return res.status(400).json({ message: "Invalid document status." });
+    return res.status(400).json({ message: "Документтин статусу туура эмес." });
   }
 
   const oldStatus = getDocumentStatus(document);
   const allowedNextStatuses = DOCUMENT_STATUS_TRANSITIONS[oldStatus] || [];
   if (!allowedNextStatuses.includes(status)) {
     return res.status(400).json({
-      message: `Document status transition ${oldStatus} -> ${status} is not allowed.`,
+      message: `Документти «${DOCUMENT_STATUS_LABELS[oldStatus]}» абалынан «${DOCUMENT_STATUS_LABELS[status]}» абалына өткөрүүгө болбойт.`,
     });
   }
 
   if (!canChangeDocumentStatus(req.user, document, status)) {
-    return res.status(403).json({ message: "You do not have permission to change this document status." });
+    return res.status(403).json({ message: "Документтин статусун өзгөртүүгө укук жетишсиз." });
   }
 
   const now = new Date().toISOString();
@@ -122,7 +123,7 @@ async function updateDocumentStatusWorkflow(req, res, statusOverride) {
       officialPdfResult = await attachOfficialPdfToDocument(db, req, document);
     } catch (error) {
       pdfGenerationError = error;
-      pdfWarning = "Document approved, but official PDF was not generated. Generate PDF manually.";
+      pdfWarning = "Документ бекитилди, бирок расмий PDF түзүлгөн жок. PDFти өзүнчө түзүңүз.";
       console.error(`Official PDF generation failed for document ${document.id}:`, error);
     }
   }
@@ -219,7 +220,7 @@ router.post("/", authenticate, uploadDocumentFile("file"), (req, res) => {
   }
 
   if (!initialStatus) {
-    return res.status(400).json({ message: "Initial document status must be draft or submitted." });
+    return res.status(400).json({ message: "Жаңы документ долбоор же жөнөтүлгөн абалда гана түзүлөт." });
   }
   const createdAt = new Date().toISOString();
   const numberInfo = createDocumentNumber(db, category);
@@ -276,7 +277,7 @@ router.post("/generate-letterhead", authenticate, async (req, res) => {
     }
 
     if (!initialStatus) {
-      return res.status(400).json({ message: "Initial document status must be draft or submitted." });
+      return res.status(400).json({ message: "Жаңы документ долбоор же жөнөтүлгөн абалда гана түзүлөт." });
     }
     const createdAt = new Date().toISOString();
     const numberInfo = createDocumentNumber(db, category);
@@ -428,8 +429,8 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
         db.notifications.unshift({
           id: createId("notif"),
           userId: document.uploadedBy,
-          title: "Официальный PDF готов",
-          text: `Для документа "${document.title || document.fileName || document.documentNumber || document.id}" сформирован официальный PDF.`,
+          title: "Расмий PDF даяр",
+          text: `"${document.title || document.fileName || document.documentNumber || document.id}" документи үчүн расмий PDF түзүлдү.`,
           targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
           isRead: false,
           createdAt: now,

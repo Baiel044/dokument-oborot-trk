@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
-import { api, buildWebSocketUrl, getAuthToken } from "../../services/api";
+import { api } from "../../services/api";
+import { sendRealtime, subscribeRealtime } from "../../services/realtime";
 import { translateDepartment } from "../../utils/localization";
+
+// A fallback only: the WebSocket reports new messages at once.
+const MESSAGES_REFRESH_MS = 60_000;
 
 const initialForm = {
   chatScope: "global",
@@ -103,56 +107,19 @@ export function MessagesPage() {
   const [error, setError] = useState("");
   const [showAllMessages, setShowAllMessages] = useState(false);
   const [socketStatus, setSocketStatus] = useState("connecting");
-  const socketRef = useRef(null);
-  const loadPageRef = useRef(null);
 
-  loadPageRef.current = loadPage;
-
-  useEffect(() => {
-    const token = getAuthToken();
-    if (!token) {
-      setSocketStatus("offline");
-      return undefined;
-    }
-
-    const socket = new WebSocket(buildWebSocketUrl(`/api/messages/ws?token=${encodeURIComponent(token)}`));
-    socketRef.current = socket;
-    setSocketStatus("connecting");
-
-    socket.addEventListener("open", () => setSocketStatus("connected"));
-    socket.addEventListener("close", () => {
-      if (socketRef.current === socket) {
-        socketRef.current = null;
-      }
-      setSocketStatus("offline");
-    });
-    socket.addEventListener("error", () => setSocketStatus("offline"));
-    socket.addEventListener("message", (event) => {
-      let payload;
-      try {
-        payload = JSON.parse(event.data);
-      } catch (_error) {
-        return;
-      }
-
-      if (payload.type === "chat:error") {
-        setError(payload.message);
-        return;
-      }
-
-      if (payload.type === "chat:message") {
-        loadPageRef.current?.();
-        window.dispatchEvent(new Event("app:badges-refresh"));
-      }
-    });
-
-    return () => {
-      socket.close();
-      if (socketRef.current === socket) {
-        socketRef.current = null;
-      }
-    };
-  }, []);
+  // New messages refresh the page through the "app:badges-refresh" event of the shell.
+  useEffect(
+    () =>
+      subscribeRealtime((event) => {
+        if (event.type === "status") {
+          setSocketStatus(event.status);
+        } else if (event.payload.type === "chat:error") {
+          setError(event.payload.message);
+        }
+      }),
+    []
+  );
 
   useEffect(() => {
     setShowAllMessages(false);
@@ -160,7 +127,7 @@ export function MessagesPage() {
 
     const intervalId = window.setInterval(() => {
       loadPage();
-    }, 5000);
+    }, MESSAGES_REFRESH_MS);
 
     function handleRefresh() {
       loadPage();
@@ -216,8 +183,6 @@ export function MessagesPage() {
     setError("");
 
     try {
-      const socket = socketRef.current;
-      const canUseSocket = socket && socket.readyState === WebSocket.OPEN;
       const basePayload = {
         type: "chat:send",
         subject: form.subject,
@@ -226,9 +191,7 @@ export function MessagesPage() {
 
       if (form.chatScope === "global") {
         const payload = { ...basePayload, chatScope: "global" };
-        if (canUseSocket) {
-          socket.send(JSON.stringify(payload));
-        } else {
+        if (!sendRealtime(payload)) {
           await api.post("/api/messages", payload);
           setError(labels.wsUnavailable);
         }
@@ -238,9 +201,7 @@ export function MessagesPage() {
           throw new Error(t("common.chooseEmployee"));
         }
         const payload = { ...basePayload, chatScope: "direct", receiverId: form.receiverId };
-        if (canUseSocket) {
-          socket.send(JSON.stringify(payload));
-        } else {
+        if (!sendRealtime(payload)) {
           await api.post("/api/messages", payload);
           setError(labels.wsUnavailable);
         }

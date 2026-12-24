@@ -9,7 +9,7 @@
 - Колдонуучу менен кыргызча сүйлөшүлөт. Интерфейс кыргызча жана орусча (KG/RU), backend'дин ката билдирүүлөрү жана билдирмелери кыргызча.
 
 ## Стек
-- **Frontend:** React 18, Vite 5, React Router 6, `lucide-react` иконкалары, жөнөкөй CSS (`frontend/src/styles.css`). Tailwind же UI китепкана колдонулбайт.
+- **Frontend:** React 18, Vite 6, React Router 7, `lucide-react` иконкалары, жөнөкөй CSS (`frontend/src/styles.css`). Tailwind же UI китепкана колдонулбайт.
 - **Backend:** Node.js `>=22.13` (локалдуу жана Railway'де 24), Express 4, JWT, bcryptjs, multer, pdf-lib + fontkit, `helmet`, `express-rate-limit`.
 - **База:** SQLite, Node'дун курулган `node:sqlite` модулу аркылуу. Кошумча пакет керек эмес.
 - **Реалдуу убакыт:** өзүбүз жазган WebSocket (`/api/messages/ws`), китепкана колдонулбайт.
@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 108 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 109 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (108 тест)
+npm test                   # backend тесттери (109 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -163,7 +163,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 ### Коопсуздук
 - «Сырсөздү унуттуңузбу?» администраторлорго билдирме жөнөтөт, жаңы сырсөздү алар Админ панелинен коёт. Email аркылуу калыбына келтирүү колдонуучунун чечими менен кошулбайт.
 - [x] Жүктөлгөн файлдын ичи да текшерилет (`verifyUploadContent`).
-- [ ] Токен `localStorage`'да жана WebSocket URL'инде (`?token=`) берилет. Келечекте httpOnly cookie'ге өтүүнү карап көрүү керек.
+- [ ] Токен `localStorage`'да жана WebSocket URL'инде (`?token=`) берилет. httpOnly cookie'ге өтүү үчүн адегенде `api.iwin.edu.kg` керек: азыр backend башка доменде, браузерлер анын cookie'син бөгөттөйт.
 
 ### Инфраструктура
 - [ ] `api.iwin.edu.kg` → Railway Custom Domain (Vercel DNS'ке CNAME жазуусу), андан кийин `VITE_API_URL` жана `CORS_ORIGIN` маанилерин жаңыртуу.
@@ -174,7 +174,9 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [x] Workflow, номерлөө жана файлга кирүү укугу `test/workflow.test.js` менен текшерилет.
 - [ ] `localization.js` жана беттердеги `copyByLanguage` котормолорун бир жерге чогултуу.
 - [ ] `requestUtils.js` (`isUnreadableText`) ичинде эски бузулган статустарды таануу үчүн атайын mojibake саптары калтырылган. Эски маалымат тазаланса, аларды алып салса болот.
-- [ ] Кабарлар баракчасы эски `/api/messages` суроолорун ар 5 секундда кайталайт (AppShell badges). WebSocket'ке толук өтсө болот.
+- [x] Билдирмелердин саны жана кабарлар бир жалпы WebSocket аркылуу жаңырат (`services/realtime.js`, өзү кайра туташат). Ар 60 секунддагы суроо запастык гана.
+- [x] CI: `.github/workflows/ci.yml` ар бир PR'да backend тесттерин жана frontend build'ин иштетет.
+- [x] `window.prompt/confirm/alert` ордуна `useDialog()` (`context/DialogContext.jsx`) жана `useToast()` колдонулат.
 
 ### Каалоо боюнча
 - [x] Түнкү тема: `utils/theme.js`, `ThemeToggle`, түстөр `styles.css` → `:root[data-theme="dark"]`. Ак тексттин астындагы фон үчүн `--color-*-fill` токендерин колдонуңуз.

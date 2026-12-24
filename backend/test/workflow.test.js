@@ -240,3 +240,20 @@ test("a forgotten password is reported to the administrators, with the same answ
   assert.equal(notification.userId, admin.id);
   assert.ok(notification.text.startsWith(teacher.fullName));
 });
+
+test("menu badges count only the user's own unread messages and notifications", async () => {
+  assert.equal((await call("GET", "/api/notifications/badges", null)).status, 401);
+  const badges = async (user) => (await call("GET", "/api/notifications/badges", user)).data;
+  const before = { hr: await badges("hr"), academic: await badges("academic") };
+
+  const receiverId = store.readDb().users.find((user) => user.username === "hr").id;
+  await call("POST", "/api/messages", "director", { receiverId, text: "Салам" });
+  assert.deepEqual(await badges("hr"), {
+    unreadMessages: before.hr.unreadMessages + 1,
+    unreadNotifications: before.hr.unreadNotifications + 1,
+  });
+  assert.deepEqual(await badges("academic"), before.academic);
+
+  await call("PUT", "/api/notifications/read-all", "hr", {});
+  assert.equal((await badges("hr")).unreadNotifications, 0);
+});

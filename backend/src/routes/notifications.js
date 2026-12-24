@@ -45,6 +45,15 @@ router.get("/", authenticate, (req, res) => {
   res.json({ notifications });
 });
 
+// The numbers in the menu; the page asks for them often, so whole lists are not sent.
+router.get("/badges", authenticate, (req, res) => {
+  const db = readDb();
+  res.json({
+    unreadMessages: db.messages.filter((message) => message.receiverId === req.user.id && !message.isRead).length,
+    unreadNotifications: db.notifications.filter((item) => item.userId === req.user.id && !item.isRead).length,
+  });
+});
+
 router.put("/read-all", authenticate, (req, res) => {
   const db = readDb();
   const now = new Date().toISOString();

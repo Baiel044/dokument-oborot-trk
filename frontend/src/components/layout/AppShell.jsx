@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
-import { api, buildAssetUrl, buildWebSocketUrl, getAuthToken } from "../../services/api";
+import { api, buildAssetUrl } from "../../services/api";
+import { subscribeRealtime } from "../../services/realtime";
 import { translateRole } from "../../utils/localization";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
 import { ThemeToggle } from "../ui/ThemeToggle";
@@ -53,6 +54,8 @@ const links = [
   { to: "/admin", labelKey: "nav.admin", icon: "admin", group: "manage", roles: ["ADMIN"] },
   { to: "/profile", labelKey: "nav.profile", icon: "profile", group: "manage" },
 ];
+
+const BADGES_REFRESH_MS = 60_000;
 
 const navGroups = ["main", "workflow", "manage"];
 
@@ -152,7 +155,6 @@ export function AppShell() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [brandLogoLoadFailed, setBrandLogoLoadFailed] = useState(false);
-  const realtimeSocketRef = useRef(null);
 
   const shellCopy = copyByLanguage[language] || copyByLanguage.ky;
 
@@ -161,83 +163,45 @@ export function AppShell() {
 
     async function loadBadges() {
       try {
-        const [messagesData, notificationsData] = await Promise.all([
-          api.get("/api/messages?scope=inbox"),
-          api.get("/api/notifications"),
-        ]);
-
+        const data = await api.get("/api/notifications/badges");
         if (isMounted) {
-          setBadges({
-            unreadMessages: messagesData.messages.filter((message) => !message.isRead).length,
-            unreadNotifications: notificationsData.notifications.filter(
-              (notification) => !notification.isRead
-            ).length,
-          });
+          setBadges({ unreadMessages: data.unreadMessages, unreadNotifications: data.unreadNotifications });
         }
       } catch {
-        if (isMounted) {
-          setBadges({
-            unreadMessages: 0,
-            unreadNotifications: 0,
-          });
-        }
+        // The last known numbers stay until the next refresh.
       }
     }
 
     loadBadges();
 
-    const intervalId = window.setInterval(loadBadges, 5000);
-    const handleRefresh = () => loadBadges();
-    window.addEventListener("focus", handleRefresh);
-    window.addEventListener("app:badges-refresh", handleRefresh);
+    // The WebSocket below reports news at once; this only covers what it might miss.
+    const intervalId = window.setInterval(loadBadges, BADGES_REFRESH_MS);
+    window.addEventListener("focus", loadBadges);
+    window.addEventListener("app:badges-refresh", loadBadges);
 
     return () => {
       isMounted = false;
       window.clearInterval(intervalId);
-      window.removeEventListener("focus", handleRefresh);
-      window.removeEventListener("app:badges-refresh", handleRefresh);
+      window.removeEventListener("focus", loadBadges);
+      window.removeEventListener("app:badges-refresh", loadBadges);
     };
   }, []);
 
   useEffect(() => {
-    const token = getAuthToken();
-    if (!token) {
-      return undefined;
-    }
-
-    let socket;
-    const connectTimer = window.setTimeout(() => {
-      socket = new WebSocket(buildWebSocketUrl(`/api/messages/ws?token=${encodeURIComponent(token)}`));
-      realtimeSocketRef.current = socket;
-
-      socket.addEventListener("message", (event) => {
-        let payload;
-        try {
-          payload = JSON.parse(event.data);
-        } catch (_error) {
-          return;
-        }
-
-        if (payload.type === "notification:new" || payload.type === "chat:message") {
-          window.dispatchEvent(new Event("app:badges-refresh"));
-        }
-      });
-
-      socket.addEventListener("close", () => {
-        if (realtimeSocketRef.current === socket) {
-          realtimeSocketRef.current = null;
-        }
-      });
-    }, 0);
+    let refreshTimer;
+    const unsubscribe = subscribeRealtime((event) => {
+      const isNews = event.type === "message" && ["notification:new", "chat:message"].includes(event.payload.type);
+      // After a reconnect the page also asks for what arrived while it was offline.
+      if (isNews || (event.type === "status" && event.status === "connected")) {
+        // One private message sends two events; they lead to a single refresh.
+        window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(() => window.dispatchEvent(new Event("app:badges-refresh")), 150);
+      }
+    });
 
     return () => {
-      window.clearTimeout(connectTimer);
-      if (socket && socket.readyState !== WebSocket.CLOSED) {
-        socket.close();
-      }
-      if (socket && realtimeSocketRef.current === socket) {
-        realtimeSocketRef.current = null;
-      }
+      window.clearTimeout(refreshTimer);
+      unsubscribe();
     };
   }, [user.id]);
 

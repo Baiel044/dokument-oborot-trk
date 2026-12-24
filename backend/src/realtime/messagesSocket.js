@@ -20,8 +20,8 @@ function decorateMessage(message, users) {
 
   return {
     ...message,
-    senderName: sender?.fullName || "Неизвестно",
-    receiverName: isGlobal ? "Общий чат" : receiver?.fullName || "Получатель",
+    senderName: sender?.fullName || "Белгисиз",
+    receiverName: isGlobal ? "Жалпы чат" : receiver?.fullName || "Алуучу",
     departmentTitle: "",
   };
 }
@@ -196,7 +196,7 @@ function buildRequestFromSocket(req) {
 }
 
 function createGlobalMessage(socket, payload, req, db) {
-  const input = normalizeMessageInput(payload, "Общий чат");
+  const input = normalizeMessageInput(payload, "Жалпы чат");
   if (input.error) {
     sendError(socket, input.error);
     return;
@@ -239,7 +239,7 @@ function createDirectMessage(socket, payload, req, db) {
     return;
   }
 
-  const input = normalizeMessageInput(payload, "Личное сообщение");
+  const input = normalizeMessageInput(payload, "Жеке кабар");
   if (input.error) {
     sendError(socket, input.error);
     return;
@@ -248,7 +248,7 @@ function createDirectMessage(socket, payload, req, db) {
 
   const recipient = db.users.find((user) => user.id === receiverId && user.status === "active");
   if (!recipient) {
-    sendError(socket, "Получатель не найден.");
+    sendError(socket, "Алуучу табылган жок.");
     return;
   }
 
@@ -268,8 +268,8 @@ function createDirectMessage(socket, payload, req, db) {
   db.notifications.unshift({
     id: createId("notif"),
     userId: receiverId,
-    title: "Новое сообщение",
-    text: `${socket.user.fullName} отправил(а) вам сообщение.`,
+    title: "Жаңы кабар",
+    text: `${socket.user.fullName} сизге кабар жөнөттү.`,
     targetPath: `/messages?partnerId=${encodeURIComponent(socket.user.id)}`,
     isRead: false,
     createdAt,
@@ -300,7 +300,7 @@ function handleTextMessage(socket, text, req) {
   try {
     payload = JSON.parse(text);
   } catch (_error) {
-    sendError(socket, "Неверный формат сообщения.");
+    sendError(socket, "Кабардын форматы туура эмес.");
     return;
   }
 
