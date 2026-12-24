@@ -9,7 +9,7 @@ const { removeUploadOnFailure } = require("../middleware/uploads");
 const { getRoleTitle, normalizeRequestStatus } = require("../utils/catalogs");
 const { generateOfficialRequestPdf } = require("../utils/officialPdf");
 const { getOrCreateDocumentNumber } = require("../utils/documentNumbering");
-const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile } = require("../utils/uploadValidation");
+const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile, verifyUploadContent } = require("../utils/uploadValidation");
 const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
 const { getRequestFields, parseRequestDetails } = require("../utils/requestDetails");
 const { requestDeadlineState, requestDueDate } = require("../utils/deadlines");
@@ -366,7 +366,7 @@ router.get("/", authenticate, (req, res) => {
   res.json({ requests });
 });
 
-router.post("/", authenticate, removeUploadOnFailure, upload.single("attachment"), (req, res) => {
+router.post("/", authenticate, removeUploadOnFailure, upload.single("attachment"), verifyUploadContent, (req, res) => {
   if (!["TEACHER", "ADMIN"].includes(req.user.roleCode)) {
     return res.status(403).json({ message: "Кайрылууну түзүү окутуучуга гана жеткиликтүү." });
   }
@@ -492,7 +492,7 @@ function requireRequestEditPermission(req, res, next) {
   return next();
 }
 
-router.put("/:id", authenticate, requireRequestEditPermission, removeUploadOnFailure, upload.single("attachment"), (req, res) => {
+router.put("/:id", authenticate, requireRequestEditPermission, removeUploadOnFailure, upload.single("attachment"), verifyUploadContent, (req, res) => {
   const db = readDb();
   const requestIndex = db.requests.findIndex((item) => item.id === req.params.id);
 

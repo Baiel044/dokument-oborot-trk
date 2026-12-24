@@ -7,6 +7,7 @@ const { authenticate } = require("../middleware/auth");
 const { comparePassword, hashPassword, sanitizeUser, signToken } = require("../utils/auth");
 const { DEPARTMENTS, ROLES, getDepartmentTitle, getRoleTitle } = require("../utils/catalogs");
 const { UPLOAD_DIR } = require("../utils/config");
+const { verifyUploadContent } = require("../utils/uploadValidation");
 const { removeUploadOnFailure } = require("../middleware/uploads");
 
 const router = express.Router();
@@ -160,8 +161,8 @@ function uploadCurrentUserAvatar(req, res) {
   });
 }
 
-router.post("/me/avatar", authenticate, removeUploadOnFailure, uploadAvatar.single("avatar"), uploadCurrentUserAvatar);
-router.post("/avatar", authenticate, removeUploadOnFailure, uploadAvatar.single("avatar"), uploadCurrentUserAvatar);
+router.post("/me/avatar", authenticate, removeUploadOnFailure, uploadAvatar.single("avatar"), verifyUploadContent, uploadCurrentUserAvatar);
+router.post("/avatar", authenticate, removeUploadOnFailure, uploadAvatar.single("avatar"), verifyUploadContent, uploadCurrentUserAvatar);
 
 router.get("/directory", authenticate, (_req, res) => {
   const db = readDb();

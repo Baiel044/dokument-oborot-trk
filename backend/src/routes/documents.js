@@ -16,7 +16,7 @@ const {
 } = require("../utils/letterheadDocumentPdf");
 const { createDocumentNumber } = require("../utils/documentNumbering");
 const { removeUnreferencedFiles } = require("../utils/uploadCleanup");
-const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile, isAllowedPdfFile } = require("../utils/uploadValidation");
+const { DOCUMENT_EXTENSIONS, isAllowedDocumentFile, isAllowedPdfFile, verifyUploadContent } = require("../utils/uploadValidation");
 
 const router = express.Router();
 const ASSIGNMENT_TYPES = ["execution", "review"];
@@ -718,7 +718,7 @@ router.get("/", authenticate, (req, res) => {
   res.json({ documents });
 });
 
-router.post("/", authenticate, removeUploadOnFailure, upload.single("file"), (req, res) => {
+router.post("/", authenticate, removeUploadOnFailure, upload.single("file"), verifyUploadContent, (req, res) => {
   const db = readDb();
   const category = normalizeDocumentCategory(req.body.category);
   const initialStatus = parseInitialDocumentStatus(req.body.status);
@@ -1036,7 +1036,7 @@ function requireAttachPermission(req, res, next) {
   return next();
 }
 
-router.post("/:id/files", authenticate, requireAttachPermission, removeUploadOnFailure, upload.single("file"), (req, res) => {
+router.post("/:id/files", authenticate, requireAttachPermission, removeUploadOnFailure, upload.single("file"), verifyUploadContent, (req, res) => {
   const db = readDb();
   const document = db.documents.find((item) => item.id === req.params.id);
 
