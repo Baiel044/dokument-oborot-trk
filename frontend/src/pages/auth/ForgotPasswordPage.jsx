@@ -47,7 +47,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout festive>
       <div className="auth-heading">
         <h2>{copy.title}</h2>
         <p>{copy.subtitle}</p>

@@ -47,7 +47,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout festive>
       <div className="auth-heading">
         <h2>{heading.title}</h2>
         <p>{heading.subtitle}</p>
