@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Send } from "lucide-react";
+import { CheckCircle2, Send, ShieldCheck } from "lucide-react";
+import { useDialog } from "../../context/DialogContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { api } from "../../services/api";
@@ -12,6 +13,7 @@ const WAIT_LIMIT_MS = 15 * 60 * 1000;
 export function TelegramPanel() {
   const { t } = useLanguage();
   const toast = useToast();
+  const ask = useDialog();
   const [status, setStatus] = useState(null);
   const [waiting, setWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,6 +84,31 @@ export function TelegramPanel() {
     }
   }
 
+  async function toggleTwoFactor() {
+    const enabled = !status.twoFactorEnabled;
+    const label = t(enabled ? "telegram.twoFactorOn" : "telegram.twoFactorOff");
+    const answer = await ask({
+      title: label,
+      text: enabled ? t("telegram.twoFactorText") : "",
+      confirmLabel: label,
+      fields: [{ name: "password", label: t("telegram.password"), password: true }],
+    });
+    if (!answer) {
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await api.put("/api/telegram/two-factor", { enabled, password: answer.password });
+      await loadStatus();
+      toast.success(t(enabled ? "telegram.twoFactorEnabled" : "telegram.twoFactorDisabled"));
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!status) {
     return null;
   }
@@ -102,9 +129,29 @@ export function TelegramPanel() {
             <CheckCircle2 size={18} aria-hidden="true" />
             {t("telegram.linked")}
           </p>
-          <button className="ghost-button" type="button" onClick={disconnect} disabled={busy}>
-            {t("telegram.disconnect")}
-          </button>
+          {status.twoFactorEnabled ? (
+            <p className="telegram-panel__status is-linked">
+              <ShieldCheck size={18} aria-hidden="true" />
+              {t("telegram.twoFactorEnabled")}
+            </p>
+          ) : (
+            <p className="muted-text">{t("telegram.twoFactorText")}</p>
+          )}
+          <div className="inline-actions">
+            <button
+              className={status.twoFactorEnabled ? "ghost-button" : "primary-button"}
+              type="button"
+              onClick={toggleTwoFactor}
+              disabled={busy}
+            >
+              {t(status.twoFactorEnabled ? "telegram.twoFactorOff" : "telegram.twoFactorOn")}
+            </button>
+            {status.twoFactorEnabled ? null : (
+              <button className="ghost-button" type="button" onClick={disconnect} disabled={busy}>
+                {t("telegram.disconnect")}
+              </button>
+            )}
+          </div>
         </>
       ) : (
         <>

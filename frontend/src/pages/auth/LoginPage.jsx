@@ -4,6 +4,7 @@ import { Eye, EyeOff, Loader2, Lock, LogIn, UserRound } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { AuthLayout } from "../../components/layout/AuthLayout";
+import { TwoFactorForm } from "./TwoFactorForm";
 
 const headingByLanguage = {
   ru: { title: "Вход в систему", subtitle: "Введите логин или email и пароль, чтобы продолжить.", forgot: "Забыли пароль?" },
@@ -15,12 +16,13 @@ const showDemoAccounts = import.meta.env.DEV;
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, verifyLoginCode } = useAuth();
   const { language, t } = useLanguage();
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [challengeId, setChallengeId] = useState("");
   const heading = headingByLanguage[language] || headingByLanguage.ky;
 
   const demoAccounts = [
@@ -37,13 +39,31 @@ export function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      await login(form);
-      navigate("/");
+      const nextChallengeId = await login(form);
+      if (nextChallengeId) {
+        setChallengeId(nextChallengeId);
+      } else {
+        navigate("/");
+      }
     } catch (submitError) {
       setError(submitError.message);
     } finally {
       setLoading(false);
     }
+  }
+
+  if (challengeId) {
+    return (
+      <AuthLayout festive>
+        <TwoFactorForm
+          onSubmit={async (code) => {
+            await verifyLoginCode(challengeId, code);
+            navigate("/");
+          }}
+          onBack={() => setChallengeId("")}
+        />
+      </AuthLayout>
+    );
   }
 
   return (

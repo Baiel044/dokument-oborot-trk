@@ -34,11 +34,23 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
   }, []);
 
-  async function login(credentials) {
-    const data = await api.post("/api/auth/login", credentials);
+  function startSession(data) {
     localStorage.setItem("eduflow-token", data.token);
     setUser(data.user);
-    return data.user;
+  }
+
+  /** Returns the challenge id when the account also needs the code from Telegram, otherwise null. */
+  async function login(credentials) {
+    const data = await api.post("/api/auth/login", credentials);
+    if (data.twoFactorRequired) {
+      return data.challengeId;
+    }
+    startSession(data);
+    return null;
+  }
+
+  async function verifyLoginCode(challengeId, code) {
+    startSession(await api.post("/api/auth/login/verify", { challengeId, code }));
   }
 
   async function register(payload) {
@@ -57,7 +69,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, setUser, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, setUser, login, verifyLoginCode, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

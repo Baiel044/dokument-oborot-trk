@@ -34,6 +34,7 @@ function sanitizeUser(user) {
     position: user.position,
     curatorGroup: user.curatorGroup || "",
     telegramLinked: Boolean(user.telegramChatId),
+    twoFactorEnabled: Boolean(user.twoFactorEnabled),
     departmentId: user.departmentId,
     roleCode: user.roleCode,
     status: user.status,
