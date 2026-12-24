@@ -4,6 +4,7 @@ import { ArrowLeft, FileCheck2, MessagesSquare, ShieldCheck } from "lucide-react
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { isNewYearSeason } from "../../utils/holiday";
 
 const copyByLanguage = {
   ru: {
@@ -36,13 +37,15 @@ const copyByLanguage = {
   },
 };
 
-export function AuthLayout({ children, wide = false }) {
+/** The sign-in pages pass `festive`: during the New Year holidays they turn into a card on a snowy background. */
+export function AuthLayout({ children, wide = false, festive = false }) {
   const { language } = useLanguage();
   const [logoFailed, setLogoFailed] = useState(false);
   const copy = copyByLanguage[language] || copyByLanguage.ky;
+  const isHoliday = festive && isNewYearSeason();
 
   return (
-    <div className="auth-shell">
+    <div className={isHoliday ? "auth-shell auth-shell--holiday" : "auth-shell"}>
       <aside className="auth-aside">
         <div className="auth-aside-brand">
           <span className="sidebar-brand-mark auth-aside-mark">
@@ -84,6 +87,7 @@ export function AuthLayout({ children, wide = false }) {
           <ThemeToggle />
           <LanguageSwitcher compact />
         </div>
+        {isHoliday ? <img className="auth-santa-hat" src="/holiday/santa-hat.webp" alt="" width="400" height="375" /> : null}
         <div className={wide ? "auth-panel auth-panel--wide animate-in" : "auth-panel animate-in"}>{children}</div>
       </main>
     </div>

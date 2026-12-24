@@ -61,7 +61,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout wide>
+    <AuthLayout wide festive>
       <div className="auth-heading">
         <span className="auth-eyebrow">{t("register.eyebrow")}</span>
         <h2>{t("register.formTitle")}</h2>

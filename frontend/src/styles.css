@@ -5975,3 +5975,97 @@ input[type="radio"] {
     display: none;
   }
 }
+
+/* ---------- Sign-in pages during the New Year holidays (see utils/holiday.js) ---------- */
+
+.auth-shell--holiday {
+  /* On wide screens: a two-part card in the middle of a snowy background. */
+  grid-template-columns: minmax(0, 480px) minmax(0, 560px);
+  place-content: center;
+  padding: 60px var(--space-6);
+  /* The hat hangs over the edge of the card and must not widen the page. */
+  overflow-x: clip;
+  background: var(--color-surface) url("/holiday/snowflakes.webp") center top / 1000px 760px;
+}
+
+:root[data-theme="dark"] .auth-shell--holiday {
+  background-color: var(--color-bg);
+}
+
+.auth-shell--holiday .auth-aside,
+.auth-shell--holiday .auth-main {
+  box-shadow: 0 18px 50px rgba(16, 24, 40, 0.16);
+}
+
+.auth-shell--holiday .auth-aside {
+  gap: var(--space-6);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+
+.auth-shell--holiday .auth-aside-title {
+  font-size: 28px;
+}
+
+.auth-shell--holiday .auth-main {
+  position: relative;
+  padding: var(--space-6) var(--space-7);
+  background: var(--color-surface);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+/* Leaves the corner of the card to the hat. */
+.auth-shell--holiday .auth-main-top {
+  padding-right: 84px;
+}
+
+.auth-shell--holiday .auth-panel {
+  padding: var(--space-6) 0;
+}
+
+.auth-santa-hat {
+  position: absolute;
+  top: -58px;
+  right: -46px;
+  width: 158px;
+  height: auto;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 8px 10px rgba(16, 24, 40, 0.28));
+  pointer-events: none;
+}
+
+@media (max-width: 960px) {
+  .auth-shell--holiday {
+    grid-template-columns: minmax(0, 560px);
+    padding: 56px var(--space-4) var(--space-6);
+  }
+
+  .auth-shell--holiday .auth-aside {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: none;
+  }
+
+  .auth-shell--holiday .auth-main {
+    padding: var(--space-5);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+
+  .auth-shell--holiday .auth-main-top {
+    padding-right: 0;
+  }
+
+  /* The blue part is on top here, so the hat sits on its corner. */
+  .auth-shell--holiday {
+    position: relative;
+  }
+
+  .auth-shell--holiday .auth-main {
+    position: static;
+  }
+
+  .auth-santa-hat {
+    top: 14px;
+    right: 2px;
+    width: 104px;
+    z-index: 2;
+  }
+}
