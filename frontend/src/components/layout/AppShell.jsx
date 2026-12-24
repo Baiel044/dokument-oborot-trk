@@ -5,6 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { api, buildAssetUrl, buildWebSocketUrl, getAuthToken } from "../../services/api";
 import { translateRole } from "../../utils/localization";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
+import { ThemeToggle } from "../ui/ThemeToggle";
 import {
   BarChart3,
   Bell,
@@ -526,6 +527,7 @@ export function AppShell() {
           </div>
           <div className="spacer" />
           <div className="header-actions">
+            <ThemeToggle />
             <LanguageSwitcher compact />
             <Link className="header-icon-btn" to="/notifications" aria-label={shellCopy.notifications}>
               <Bell size={18} />

@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 32 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 110 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (32 тест)
+npm test                   # backend тесттери (110 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -172,15 +172,15 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [ ] Railway Volume'дун өзүнүн backup'тарын күйгүзүү.
 
 ### Код сапаты
-- [ ] Чоң файлдарды майда бөлүктөргө бөлүү: `DocumentsPage.jsx` (~1350 сап), `RequestsPage.jsx` (~1150), `routes/documents.js` (~1250), `routes/requests.js` (~930).
-- [ ] Документ жана арыз workflow'су (статус өтүүлөрү, маршруттоо), номерлөө жана файлга кирүү укугу үчүн дагы тесттер жазуу.
+- [x] Чоң файлдар бөлүндү: `utils/documentWorkflow.js`, `documentOfficialPdf.js`, `requestWorkflow.js`, `routes/letterheadTemplate.js`, `middleware/documentUpload.js`; frontend'де `pages/documents/*`, `pages/requests/*`.
+- [x] Workflow, номерлөө жана файлга кирүү укугу `test/workflow.test.js` менен текшерилет.
 - [ ] `localization.js` жана беттердеги `copyByLanguage` котормолорун бир жерге чогултуу.
-- [ ] `RequestsPage.jsx:101` ичинде эски бузулган статустарды таануу үчүн атайын mojibake саптары калтырылган. Эски маалымат тазаланса, аларды алып салса болот.
+- [ ] `requestUtils.js` (`isUnreadableText`) ичинде эски бузулган статустарды таануу үчүн атайын mojibake саптары калтырылган. Эски маалымат тазаланса, аларды алып салса болот.
 - [ ] Кабарлар баракчасы эски `/api/messages` суроолорун ар 5 секундда кайталайт (AppShell badges). WebSocket'ке толук өтсө болот.
 
 ### Каалоо боюнча
-- [ ] Түнкү тема (dark mode), токендер буга даяр.
-- [ ] Toast-билдирмелер («Сакталды», «Жөнөтүлдү»).
+- [x] Түнкү тема: `utils/theme.js`, `ThemeToggle`, түстөр `styles.css` → `:root[data-theme="dark"]`. Ак тексттин астындагы фон үчүн `--color-*-fill` токендерин колдонуңуз.
+- [x] Toast-билдирмелер (`ToastContext`).
 
 ## Иштөө тартиби
 - Өзгөртүүлөр өзүнчө branch'та жасалат → push → GitHub'да PR → колдонуучу Merge басат.

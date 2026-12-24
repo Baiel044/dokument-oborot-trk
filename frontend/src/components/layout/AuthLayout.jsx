@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, FileCheck2, MessagesSquare, ShieldCheck } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
+import { ThemeToggle } from "../ui/ThemeToggle";
 
 const copyByLanguage = {
   ru: {
@@ -80,6 +81,7 @@ export function AuthLayout({ children, wide = false }) {
             <ArrowLeft size={16} />
             {copy.home}
           </Link>
+          <ThemeToggle />
           <LanguageSwitcher compact />
         </div>
         <div className={wide ? "auth-panel auth-panel--wide animate-in" : "auth-panel animate-in"}>{children}</div>

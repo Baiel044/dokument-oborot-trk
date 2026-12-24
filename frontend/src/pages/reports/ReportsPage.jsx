@@ -19,7 +19,7 @@ function buildDonutGradient(entries) {
   const total = sumEntries(entries);
 
   if (!total) {
-    return "conic-gradient(#e5eaf7 0 100%)";
+    return "conic-gradient(var(--color-border) 0 100%)";
   }
 
   let cursor = 0;
