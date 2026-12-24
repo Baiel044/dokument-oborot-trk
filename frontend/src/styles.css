@@ -4981,6 +4981,47 @@ input[type="radio"] {
   color: var(--color-primary-600);
 }
 
+.landing-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-6);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.landing-footer-bottom::before {
+  content: "";
+  flex-basis: 100%;
+  border-top: 1px solid var(--color-border);
+}
+
+.landing-developer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.landing-developer strong {
+  color: var(--color-text-primary);
+}
+
+.landing-developer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-weight: 600;
+  color: var(--color-primary-600);
+}
+
+.landing-developer a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 1024px) {
   .landing-grid--4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

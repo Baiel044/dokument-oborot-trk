@@ -11,19 +11,21 @@ import {
   Clock,
   Eye,
   FileCheck2,
+  GraduationCap,
   Hash,
   History,
   Leaf,
   LogIn,
+  Mail,
   MapPin,
+  MessageCircle,
   MessagesSquare,
   Phone,
-  Settings,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   Stamp,
-  GraduationCap,
   UserPlus,
   UsersRound,
 } from "lucide-react";
@@ -128,6 +130,7 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Электрондук документ жүгүртүүнүн расмий системасы",
+    developer: "Иштеп чыгуучу",
   },
   ru: {
     brand: "EduFlow TRK",
@@ -204,6 +207,7 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Официальная система электронного документооборота",
+    developer: "Разработчик",
   },
 };
 
@@ -391,6 +395,15 @@ function RolesOrbit({ copy }) {
     </div>
   );
 }
+
+const DEVELOPER = {
+  name: "Бактыбек уулу Байэл",
+  links: [
+    { icon: MessageCircle, label: "WhatsApp", href: "https://wa.me/996508185838" },
+    { icon: Send, label: "Telegram", href: "https://t.me/baiel044" },
+    { icon: Mail, label: "Email", href: "mailto:baiel290304@gmail.com" },
+  ],
+};
 
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
@@ -583,6 +596,22 @@ export function LandingPage() {
                 </a>
               </li>
             </ul>
+          </div>
+          <div className="landing-container landing-footer-bottom">
+            <span>
+              © {new Date().getFullYear()} {copy.college}
+            </span>
+            <div className="landing-developer">
+              <span>
+                {copy.developer}: <strong>{DEVELOPER.name}</strong>
+              </span>
+              {DEVELOPER.links.map(({ icon: Icon, label, href }) => (
+                <a key={label} href={href} target="_blank" rel="noopener noreferrer">
+                  <Icon size={15} aria-hidden="true" />
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
         </footer>
       </div>
