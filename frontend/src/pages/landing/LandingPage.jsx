@@ -131,6 +131,7 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Электрондук документ жүгүртүүнүн расмий системасы",
+    guide: "Колдонуу нускамасы (PDF)",
     contacts: "Байланыш",
     developer: "Иштеп чыгуучу",
   },
@@ -209,6 +210,7 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Официальная система электронного документооборота",
+    guide: "Инструкция на кыргызском (PDF)",
     contacts: "Контакты",
     developer: "Разработчик",
   },
@@ -399,6 +401,8 @@ function RolesOrbit({ copy }) {
   );
 }
 
+const GUIDE_URL = "/guide/eduflow-trk-nuskama.pdf";
+
 const DEVELOPER = {
   name: "Бактыбек уулу Байэл",
   links: [
@@ -522,6 +526,12 @@ export function LandingPage() {
                   </motion.li>
                 ))}
               </motion.ol>
+              <p className="landing-guide">
+                <a className="btn btn-secondary btn-lg" href={GUIDE_URL} target="_blank" rel="noopener noreferrer">
+                  <BookOpen size={18} aria-hidden="true" />
+                  {copy.guide}
+                </a>
+              </p>
             </div>
           </section>
 
@@ -583,6 +593,10 @@ export function LandingPage() {
             <div>
               <Brand copy={copy} />
               <p>{copy.footer}</p>
+              <a className="landing-footer-guide" href={GUIDE_URL} target="_blank" rel="noopener noreferrer">
+                <BookOpen size={18} aria-hidden="true" />
+                {copy.guide}
+              </a>
             </div>
             <div>
               <h3>{copy.contacts}</h3>
