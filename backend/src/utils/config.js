@@ -40,10 +40,6 @@ module.exports = {
   TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || "",
   TELEGRAM_BOT_USERNAME: (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, ""),
   TELEGRAM_API_URL: (process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/+$/, ""),
-  // Password reset emails through resend.com. Without both values the administrator is notified instead.
-  RESEND_API_KEY: process.env.RESEND_API_KEY || "",
-  EMAIL_FROM: process.env.EMAIL_FROM || "",
-  RESEND_API_URL: (process.env.RESEND_API_URL || "https://api.resend.com").replace(/\/+$/, ""),
   UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR || path.join(ROOT_DIR, "uploads")),
   FRONTEND_DIST_DIR: path.resolve(ROOT_DIR, "..", "frontend", "dist"),
 };
