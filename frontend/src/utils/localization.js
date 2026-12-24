@@ -38,6 +38,12 @@ export const translations = {
       disabled: "Telegram-бот азырынча туташтырыла элек. Администраторго кайрылыңыз.",
       connected: "Telegram туташты.",
       disconnected: "Telegram ажыратылды.",
+      twoFactorOn: "Эки баскычтуу кирүүнү күйгүзүү",
+      twoFactorOff: "Эки баскычтуу кирүүнү өчүрүү",
+      twoFactorText: "Эки баскычтуу кирүү: сырсөздөн кийин Telegram'га келген код да суралат. Сырсөзүңүздү бирөө билип алса да, кире албайт.",
+      twoFactorEnabled: "Эки баскычтуу кирүү күйүк.",
+      twoFactorDisabled: "Эки баскычтуу кирүү өчүрүлдү.",
+      password: "Сырсөзүңүз",
     },
     toast: {
       close: "Жабуу",
@@ -328,6 +334,12 @@ export const translations = {
       disabled: "Telegram-бот пока не подключён. Обратитесь к администратору.",
       connected: "Telegram подключён.",
       disconnected: "Telegram отключён.",
+      twoFactorOn: "Включить двухэтапный вход",
+      twoFactorOff: "Отключить двухэтапный вход",
+      twoFactorText: "Двухэтапный вход: после пароля нужен ещё и код из Telegram. Даже узнав ваш пароль, никто не сможет войти.",
+      twoFactorEnabled: "Двухэтапный вход включён.",
+      twoFactorDisabled: "Двухэтапный вход отключён.",
+      password: "Ваш пароль",
     },
     toast: {
       close: "Закрыть",
@@ -760,6 +772,10 @@ export function translateDocumentCategory(value, language) {
   return DOCUMENT_CATEGORY_TITLES[value]?.[language] || value;
 }
 
-export function getLocale(language) {
-  return language === "ru" ? "ru-RU" : "ky-KG";
+/**
+ * Locale for dates and times in both languages: 24.12.2026, 15:05. Browsers have no Kyrgyz locale data
+ * and would silently fall back to the American 12/24/2026, 3:05 PM.
+ */
+export function getLocale() {
+  return "ru-RU";
 }

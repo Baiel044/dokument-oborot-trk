@@ -82,6 +82,9 @@ export function AdminPage() {
           rejected: "Регистрация отклонена.",
           deleted: "Пользователь удалён.",
           confirmDelete: "Удалить пользователя",
+          twoFactorOff: "Отключить двухэтапный вход",
+          twoFactorOffText: "Пользователь сможет войти только по паролю.",
+          twoFactorDisabled: "Двухэтапный вход отключён.",
           confirmReject: "Отклонить регистрацию",
           rejectReason: "Причина отклонения",
           reject: "Отклонить",
@@ -128,6 +131,9 @@ export function AdminPage() {
           rejected: "Катталуу четке кагылды.",
           deleted: "Колдонуучу өчүрүлдү.",
           confirmDelete: "Колдонуучуну өчүрүү",
+          twoFactorOff: "Эки баскычтуу кирүүнү өчүрүү",
+          twoFactorOffText: "Колдонуучу сырсөз менен гана кире алат.",
+          twoFactorDisabled: "Эки баскычтуу кирүү өчүрүлдү.",
           confirmReject: "Катталууну четке кагуу",
           rejectReason: "Четке кагуу себеби",
           reject: "Четке кагуу",
@@ -283,6 +289,26 @@ export function AdminPage() {
         status: draft.status,
       });
       toast.success(labels.saved);
+      await loadAdminData();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
+
+  async function disableTwoFactor(item) {
+    const answer = await ask({
+      title: labels.twoFactorOff,
+      text: `${item.fullName}. ${labels.twoFactorOffText}`,
+      confirmLabel: labels.twoFactorOff,
+      tone: "danger",
+    });
+    if (!answer) {
+      return;
+    }
+
+    try {
+      await api.delete(`/api/users/${item.id}/two-factor`);
+      toast.success(labels.twoFactorDisabled);
       await loadAdminData();
     } catch (error) {
       toast.error(error.message);
@@ -509,6 +535,11 @@ export function AdminPage() {
                     <button className="primary-button" onClick={() => saveUser(item.id)}>
                       {labels.save}
                     </button>
+                    {item.twoFactorEnabled ? (
+                      <button className="ghost-button" type="button" onClick={() => disableTwoFactor(item)}>
+                        {labels.twoFactorOff}
+                      </button>
+                    ) : null}
                     <button
                       className="danger-button"
                       disabled={isSelf}
@@ -640,7 +671,7 @@ export function AdminPage() {
                   </small>
                 ) : null}
               </span>
-              <strong>{new Date(item.createdAt).toLocaleString(getLocale(language))}</strong>
+              <strong>{new Date(item.createdAt).toLocaleString(getLocale())}</strong>
             </div>
           ))}
         </article>

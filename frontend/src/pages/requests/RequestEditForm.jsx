@@ -4,7 +4,7 @@ import { RequestTypeFields, getTypeFields } from "./RequestTypeFields";
 import { RequestTypeOptions } from "./RequestTypeOptions";
 import { DOCUMENT_ACCEPT } from "./requestUtils";
 
-export function RequestEditForm({ item, form, errors, catalogs, labels, onChange, onSubmit, onCancel }) {
+export function RequestEditForm({ item, form, errors, error, catalogs, labels, onChange, onSubmit, onCancel }) {
   const { language, t } = useLanguage();
 
   return (
@@ -71,6 +71,7 @@ export function RequestEditForm({ item, form, errors, catalogs, labels, onChange
           </span>
         ) : null}
       </label>
+      {error ? <p className="form-error request-edit-form__full">{error}</p> : null}
       <div className="inline-actions request-edit-form__full">
         <button className="primary-button" type="submit">
           {labels.saveEdit}

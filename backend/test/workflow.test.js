@@ -267,3 +267,32 @@ test("the status filter lists each request status once, without English aliases"
   const byStatus = (await call("GET", `/api/requests?status=${encodeURIComponent(REVIEW)}`, "admin")).data.requests;
   assert.deepEqual(byAlias, byStatus);
 });
+
+test("the letter of a signed request is its official PDF, a second one is never made", async () => {
+  const request = await createRequest({ documentTitle: "Кат" });
+  const signed = (await setRequestStatus(request.id, "director", { status: SIGNED })).data.request;
+  const document = store.readDb().documents.find((item) => item.sourceRequestId === request.id);
+
+  const result = await call("POST", `/api/documents/${document.id}/generate-pdf`, "director", {});
+  assert.equal(result.status, 200);
+  assert.equal(result.data.officialPdfReused, true);
+  assert.equal(result.data.officialPdf.filePath, signed.officialDocument.filePath);
+  assert.equal(store.readDb().documents.find((item) => item.id === document.id).officialPdf, undefined);
+});
+
+test("the request list is served in pages and finds the page of a linked request", async () => {
+  while (store.readDb().requests.length < 5) await createRequest();
+  const all = (await call("GET", "/api/requests", "admin")).data;
+  assert.equal(all.requests.length, all.total);
+
+  const second = (await call("GET", "/api/requests?limit=2&page=2", "admin")).data;
+  assert.deepEqual(second.requests.map((item) => item.id), all.requests.slice(2, 4).map((item) => item.id));
+  assert.equal(second.total, all.total);
+
+  const focused = (await call("GET", `/api/requests?limit=2&focus=${all.requests[4].id}`, "admin")).data;
+  assert.equal(focused.page, 3);
+  assert.ok(focused.requests.some((item) => item.id === all.requests[4].id));
+
+  const beyond = (await call("GET", "/api/requests?limit=2&page=999", "admin")).data;
+  assert.ok(beyond.requests.length > 0, "a page past the end shows the last one");
+});

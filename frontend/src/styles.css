@@ -2347,11 +2347,11 @@ input[type="radio"] {
 .documents-table__head,
 .documents-table__row {
   display: grid;
-  grid-template-columns: 90px minmax(200px, 2.2fr) minmax(120px, 1fr) minmax(140px, 1.2fr) 110px 150px;
+  grid-template-columns: 72px minmax(150px, 2.2fr) minmax(100px, 1fr) minmax(120px, 1.2fr) 84px 120px;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-6);
-  min-width: 860px;
+  min-width: 760px;
 }
 
 .documents-table__head {
@@ -2370,7 +2370,7 @@ input[type="radio"] {
 
 .documents-table__item {
   border-bottom: 1px solid var(--color-border);
-  min-width: 860px;
+  min-width: 760px;
   transition: background var(--transition-fast);
 }
 
@@ -6193,4 +6193,79 @@ input[type="radio"] {
     width: 104px;
     z-index: 2;
   }
+}
+
+/* ---------- Pagination ---------- */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.pagination > span {
+  margin-right: auto;
+}
+
+.pagination .ghost-button {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+}
+
+/* ---------- Landing header on phones: the full name has to fit ---------- */
+
+@media (max-width: 480px) {
+  .landing-header .landing-header-inner,
+  .landing-header .landing-header-actions,
+  .landing-header .landing-brand {
+    gap: var(--space-2);
+  }
+
+  .landing-header .landing-container {
+    padding-inline: var(--space-3);
+  }
+
+  .landing-header .landing-brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .landing-header .sidebar-brand-name {
+    font-size: var(--font-size-md);
+  }
+
+  .landing-header .btn {
+    padding-inline: 10px;
+  }
+
+  .landing-header .lang-switcher-btn {
+    padding-inline: 8px;
+  }
+}
+
+/* ---------- Two-step sign-in ---------- */
+
+.two-factor-code {
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.35em;
+}
+
+.link-button {
+  padding: 0;
+  font-weight: 600;
+  color: var(--color-primary-600);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
 }

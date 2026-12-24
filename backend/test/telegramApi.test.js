@@ -43,7 +43,7 @@ test("a user gets a one-time t.me link, sees the link status and can unlink", as
 
   assert.equal((await call("GET", "/api/telegram")).status, 401);
   const status = await call("GET", "/api/telegram", { token });
-  assert.deepEqual(status.data, { enabled: true, linked: false, botUsername: "eduflow_trk_bot" });
+  assert.deepEqual(status.data, { enabled: true, linked: false, twoFactorEnabled: false, botUsername: "eduflow_trk_bot" });
 
   const link = await call("POST", "/api/telegram/link", { token });
   assert.equal(link.status, 201);

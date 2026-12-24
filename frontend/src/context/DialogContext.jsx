@@ -42,6 +42,7 @@ function AskDialog({ request, onClose }) {
               <span className="field-label">{field.label}</span>
               <Control
                 className="input"
+                {...(field.password ? { type: "password", autoComplete: "current-password", required: true } : {})}
                 value={values[field.name]}
                 onChange={(event) => {
                   const { value } = event.target;
@@ -66,7 +67,7 @@ function AskDialog({ request, onClose }) {
 
 /**
  * Replaces window.prompt and window.confirm. useDialog() gives ask({ title, text, confirmLabel, tone,
- * fields: [{ name, label, value, multiline }] }); it resolves to the field values, or to null when cancelled.
+ * fields: [{ name, label, value, multiline, password }] }); it resolves to the field values, or to null when cancelled.
  */
 export function DialogProvider({ children }) {
   const [request, setRequest] = useState(null);

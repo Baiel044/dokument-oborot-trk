@@ -27,7 +27,7 @@ export function IncomingAssignments({ assignments, labels, pdf, onOpenFile, onUp
               <strong>{assignment.document.title}</strong>
               {assignment.document.documentNumber ? <span className="tag tag--blue">{assignment.document.documentNumber}</span> : null}
               <p>
-                {labels.assignedBy}: {assignment.senderName} · {labels.sentAt}: {formatDate(assignment.createdAt, language)}
+                {labels.assignedBy}: {assignment.senderName} · {labels.sentAt}: {formatDate(assignment.createdAt)}
               </p>
               {assignment.comment ? <p>{assignment.comment}</p> : null}
               <span className={`tag ${getAssignmentStatusTone(assignment.status)}`}>

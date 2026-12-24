@@ -3,6 +3,7 @@ const { authenticate } = require("../middleware/auth");
 const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
 const { hashPassword, comparePassword, signToken, sanitizeUser } = require("../utils/auth");
 const { DEPARTMENTS, ROLES } = require("../utils/catalogs");
+const { finishChallenge, isTwoFactorRequired, startChallenge } = require("../utils/twoFactor");
 
 const router = express.Router();
 
@@ -140,6 +141,21 @@ router.post("/register", async (req, res) => {
   });
 });
 
+function finishLogin(req, res, user) {
+  appendAuditLog({
+    userId: user.id,
+    action: "Тутумга кирди",
+    entityType: "auth",
+    entityId: user.id,
+    req,
+  });
+
+  return res.json({
+    token: signToken(user),
+    user: sanitizeUser(user),
+  });
+}
+
 router.post("/login", async (req, res) => {
   const { username, password } = req.body;
   const identifier = String(username || "").trim().toLowerCase();
@@ -189,18 +205,35 @@ router.post("/login", async (req, res) => {
     return res.status(403).json({ message: "Аккаунт али ырастала элек же бөгөттөлгөн." });
   }
 
-  appendAuditLog({
-    userId: user.id,
-    action: "Тутумга кирди",
-    entityType: "auth",
-    entityId: user.id,
-    req,
-  });
+  if (isTwoFactorRequired(user)) {
+    let challengeId;
+    try {
+      challengeId = await startChallenge(user);
+    } catch (error) {
+      console.error("[two-factor] code was not sent:", error.message);
+      return res.status(503).json({
+        message: "Кодду Telegram'га жөнөтүү мүмкүн болгон жок. Ботту бөгөттөбөгөнүңүздү текшериңиз же администраторго кайрылыңыз.",
+      });
+    }
+    if (!challengeId) {
+      return res.status(429).json({ message: "Өтө көп код суралды. 15 мүнөттөн кийин кайра аракет кылыңыз." });
+    }
+    return res.json({ twoFactorRequired: true, challengeId });
+  }
 
-  return res.json({
-    token: signToken(user),
-    user: sanitizeUser(user),
-  });
+  return finishLogin(req, res, user);
+});
+
+// The second step for users who turned it on: the code from Telegram.
+router.post("/login/verify", (req, res) => {
+  const result = finishChallenge(req.body.challengeId, req.body.code);
+  const user = result && readDb().users.find((item) => item.id === result.userId);
+  if (!user || user.status !== "active" || user.passwordHash !== result.passwordHash) {
+    auditFailedLogin({ req, identifier: user?.username, user, reason: "invalid_two_factor_code" });
+    return res.status(401).json({ message: "Код туура эмес же мөөнөтү өтүп кеткен." });
+  }
+
+  return finishLogin(req, res, user);
 });
 
 router.post("/logout", authenticate, (req, res) => {

@@ -21,14 +21,22 @@ function getOfficialPdfRecord(document) {
   return document.officialPdf || null;
 }
 
-function getUsableOfficialPdf(document) {
-  const officialPdf = getOfficialPdfRecord(document);
-  if (!officialPdf?.filePath) {
+/** The record itself if its file is still on the disk, otherwise null. */
+function ifFileExists(record) {
+  if (!record?.filePath) {
     return null;
   }
 
-  const absolutePath = path.join(UPLOAD_DIR, path.basename(officialPdf.filePath));
-  return fs.existsSync(absolutePath) ? officialPdf : null;
+  return fs.existsSync(path.join(UPLOAD_DIR, path.basename(record.filePath))) ? record : null;
+}
+
+function getUsableOfficialPdf(document) {
+  return ifFileExists(getOfficialPdfRecord(document));
+}
+
+/** The PDF made when the director signed the request this document comes from. */
+function getUsableRequestLetter(document) {
+  return document.sourceRequestId ? ifFileExists(document.officialDocument) : null;
 }
 
 /** PDFs made with an older layout are regenerated instead of being served again. */
@@ -125,5 +133,6 @@ module.exports = {
   buildOfficialPdfResponse,
   getOfficialPdfRecord,
   getUsableOfficialPdf,
+  getUsableRequestLetter,
   isOfficialPdfCurrent,
 };

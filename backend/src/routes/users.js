@@ -623,6 +623,30 @@ router.delete("/:id", authenticate, (req, res) => {
   res.json({ message: "Колдонуучу өчүрүлдү." });
 });
 
+// For an employee who lost access to their Telegram.
+router.delete("/:id/two-factor", authenticate, (req, res) => {
+  if (!canManageUsers(req.user)) {
+    return res.status(403).json({ message: "Эки баскычтуу кирүүнү администратор гана өчүрө алат." });
+  }
+
+  const db = readDb();
+  const user = db.users.find((item) => item.id === req.params.id);
+  if (!user) {
+    return res.status(404).json({ message: "Колдонуучу табылган жок." });
+  }
+
+  delete user.twoFactorEnabled;
+  writeDb(db);
+  appendAuditLog({
+    userId: req.user.id,
+    action: "Администратор эки баскычтуу кирүүнү өчүрдү",
+    entityType: "user",
+    entityId: user.id,
+    req,
+  });
+  return res.json({ user: enrichUser(user) });
+});
+
 router.use((error, _req, res, next) => {
   if (error instanceof multer.MulterError) {
     const message = error.code === "LIMIT_FILE_SIZE"

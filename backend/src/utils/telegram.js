@@ -16,8 +16,10 @@ function createLinkCode(user, now = new Date()) {
   return { code, expiresAt };
 }
 
+/** Without a chat there is nowhere to send sign-in codes, so the second step goes off together with it. */
 function unlink(user) {
   delete user.telegramChatId;
+  delete user.twoFactorEnabled;
   delete user.telegramLinkCode;
   delete user.telegramLinkExpiresAt;
 }
@@ -73,7 +75,7 @@ function createTelegramBot({ callApi, storage, siteUrl }) {
       if (linked.length) {
         storage.writeDb(db);
       }
-      await reply(chatId, "Билдирмелер өчүрүлдү. Кайра туташуу үчүн сайттагы Профиль бөлүмүн колдонуңуз.");
+      await reply(chatId, "Билдирмелер жана эки баскычтуу кирүү өчүрүлдү. Кайра туташуу үчүн сайттагы Профиль бөлүмүн колдонуңуз.");
       return;
     }
 
@@ -126,7 +128,8 @@ function createTelegramBot({ callApi, storage, siteUrl }) {
         disable_web_page_preview: true,
       });
     } catch (error) {
-      if (error.code === 403) {
+      // With two-step sign-in on, the chat is kept: blocking the bot must not quietly turn the protection off.
+      if (error.code === 403 && !user.twoFactorEnabled) {
         // The user blocked the bot or deleted the chat: stop sending there.
         unlink(user);
         storage.writeDb(db);

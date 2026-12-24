@@ -80,7 +80,7 @@ export function RequestCard({ item, user, highlighted, labels, typeFields, direc
             </div>
             <div>
               <dt>{labels.date}</dt>
-              <dd>{formatShortDate(item.createdAt || item.startDate, language)}</dd>
+              <dd>{formatShortDate(item.createdAt || item.startDate)}</dd>
             </div>
             <div>
               <dt>{labels.recipientTo}</dt>
@@ -106,7 +106,7 @@ export function RequestCard({ item, user, highlighted, labels, typeFields, direc
           {(item.routeHistory?.length ? item.routeHistory : []).slice(-3).map((step) => (
             <div className="request-history__item" key={step.id}>
               <span>{readableStatus(step.status, language)}</span>
-              <small>{new Date(step.createdAt).toLocaleString(getLocale(language))}</small>
+              <small>{new Date(step.createdAt).toLocaleString(getLocale())}</small>
               <em>
                 {readableText(step.actorName, labels.employee)} → {getRouteTarget(step)}
               </em>
@@ -129,7 +129,7 @@ export function RequestCard({ item, user, highlighted, labels, typeFields, direc
         <div className="request-signature-details">
           <p>
             {t("requests.signedBy")}: {readableText(item.directorSignature.signedBy, "Директор")} ·{" "}
-            {new Date(item.directorSignature.signedAt).toLocaleString(getLocale(language))}
+            {new Date(item.directorSignature.signedAt).toLocaleString(getLocale())}
           </p>
           {item.directorSignature.signatureCode ? (
             <code>

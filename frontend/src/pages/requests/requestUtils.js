@@ -114,10 +114,10 @@ export function statusToneClass(status) {
   return STATUS_TONES[statusKey(status)];
 }
 
-export function formatShortDate(value, language) {
+export function formatShortDate(value) {
   if (!value) {
     return "-";
   }
 
-  return new Date(value).toLocaleDateString(getLocale(language));
+  return new Date(value).toLocaleDateString(getLocale());
 }

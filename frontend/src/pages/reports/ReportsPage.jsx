@@ -135,7 +135,7 @@ function BarPanel({ title, entries }) {
   );
 }
 
-function formatReportDate(value, language) {
+function formatReportDate(value) {
   if (!value) {
     return "";
   }
@@ -145,14 +145,14 @@ function formatReportDate(value, language) {
     return "";
   }
 
-  return new Intl.DateTimeFormat(getLocale(language), {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }).format(date);
 }
 
-function formatReportDateTime(value, language) {
+function formatReportDateTime(value) {
   if (!value) {
     return "";
   }
@@ -162,7 +162,7 @@ function formatReportDateTime(value, language) {
     return "";
   }
 
-  return new Intl.DateTimeFormat(getLocale(language), {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -172,9 +172,9 @@ function formatReportDateTime(value, language) {
 }
 
 function buildDateRangeLabel(report, language, labels) {
-  const start = formatReportDate(report.period?.start, language);
-  const end = formatReportDate(report.period?.end, language);
-  const generatedAt = formatReportDateTime(report.generatedAt || new Date(), language);
+  const start = formatReportDate(report.period?.start);
+  const end = formatReportDate(report.period?.end);
+  const generatedAt = formatReportDateTime(report.generatedAt || new Date());
   const period = start && end ? `${start} - ${end}` : labels.today;
 
   return `${period} · ${labels.generatedAt}: ${generatedAt}`;

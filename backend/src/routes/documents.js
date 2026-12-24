@@ -38,6 +38,7 @@ const {
   buildOfficialPdfResponse,
   getOfficialPdfRecord,
   getUsableOfficialPdf,
+  getUsableRequestLetter,
   isOfficialPdfCurrent,
 } = require("../utils/documentOfficialPdf");
 
@@ -381,6 +382,16 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
 
   if (!canViewDocument(req.user, document)) {
     return res.status(403).json({ message: "Документти көрүүгө укук жетишсиз." });
+  }
+
+  // The letter of a signed request is its official PDF; a second one is never made.
+  const requestLetter = getUsableRequestLetter(document);
+  if (requestLetter) {
+    return res.json({
+      document: decorateDocument(document, db.users),
+      officialPdf: buildOfficialPdfResponse(requestLetter),
+      officialPdfReused: true,
+    });
   }
 
   const existingOfficialPdf = getUsableOfficialPdf(document);
