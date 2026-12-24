@@ -28,10 +28,8 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
-import { HolidayHero } from "../../components/holiday/HolidayHero";
 import { LanguageSwitcher } from "../../components/ui/LanguageSwitcher";
 import { ThemeToggle } from "../../components/ui/ThemeToggle";
-import { getNewYear } from "../../utils/holiday";
 import { LogoOrbit } from "./LogoOrbit";
 
 // three.js is large, so the 3D background loads separately and only on this page.
@@ -402,8 +400,6 @@ function ScrollProgress() {
 
 export function LandingPage() {
   const { language } = useLanguage();
-  // During the New Year holidays the first screen is a winter night in both themes.
-  const isHoliday = Boolean(getNewYear());
   const copy = copyByLanguage[language] || copyByLanguage.ky;
 
   return (
@@ -411,7 +407,7 @@ export function LandingPage() {
       <div className="landing">
         <ScrollProgress />
         <motion.header
-          className={isHoliday ? "landing-header holiday-night" : "landing-header"}
+          className="landing-header"
           initial={{ y: -24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.5, ease: EASE_OUT }}
@@ -437,11 +433,10 @@ export function LandingPage() {
         </motion.header>
 
         <main>
-          <section className={isHoliday ? "landing-hero landing-hero--holiday holiday-night" : "landing-hero"}>
+          <section className="landing-hero">
             <Suspense fallback={null}>
               <HeroScene />
             </Suspense>
-            {isHoliday ? <HolidayHero /> : null}
             <div className="landing-container landing-hero-inner">
               <motion.div className="landing-hero-copy" initial="hidden" animate="visible" variants={stagger(0.1, 0.12)}>
                 <motion.span className="landing-badge" variants={fadeUp}>
