@@ -11,24 +11,27 @@ import {
   Clock,
   Eye,
   FileCheck2,
+  GraduationCap,
   Hash,
   History,
   Leaf,
   LogIn,
+  Mail,
   MapPin,
+  Globe,
   MessagesSquare,
   Phone,
-  Settings,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   Stamp,
-  GraduationCap,
   UserPlus,
   UsersRound,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { LanguageSwitcher } from "../../components/ui/LanguageSwitcher";
+import { TelegramIcon, WhatsAppIcon } from "../../components/ui/BrandIcons";
 import { ThemeToggle } from "../../components/ui/ThemeToggle";
 import { LogoOrbit } from "./LogoOrbit";
 
@@ -128,6 +131,8 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Электрондук документ жүгүртүүнүн расмий системасы",
+    contacts: "Байланыш",
+    developer: "Иштеп чыгуучу",
   },
   ru: {
     brand: "EduFlow TRK",
@@ -204,6 +209,8 @@ const copyByLanguage = {
     phone: "Тел.: 0771 528 222",
     site: "www.trk.kg",
     footer: "Официальная система электронного документооборота",
+    contacts: "Контакты",
+    developer: "Разработчик",
   },
 };
 
@@ -392,6 +399,15 @@ function RolesOrbit({ copy }) {
   );
 }
 
+const DEVELOPER = {
+  name: "Бактыбек уулу Байэл",
+  links: [
+    { icon: WhatsAppIcon, label: "WhatsApp", href: "https://wa.me/996508185838" },
+    { icon: TelegramIcon, label: "Telegram", href: "https://t.me/baiel044" },
+    { icon: Mail, label: "Email", href: "mailto:baiel290304@gmail.com" },
+  ],
+};
+
 function ScrollProgress() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
@@ -568,21 +584,39 @@ export function LandingPage() {
               <Brand copy={copy} />
               <p>{copy.footer}</p>
             </div>
-            <ul>
-              <li>
-                <MapPin size={16} />
-                {copy.address}
-              </li>
-              <li>
-                <Phone size={16} />
-                {copy.phone}
-              </li>
-              <li>
-                <a href="https://www.trk.kg" target="_blank" rel="noopener noreferrer">
-                  {copy.site}
-                </a>
-              </li>
-            </ul>
+            <div>
+              <h3>{copy.contacts}</h3>
+              <ul>
+                <li>
+                  <MapPin size={18} aria-hidden="true" />
+                  {copy.address}
+                </li>
+                <li>
+                  <Phone size={18} aria-hidden="true" />
+                  {copy.phone}
+                </li>
+                <li>
+                  <Globe size={18} aria-hidden="true" />
+                  <a href="https://www.trk.kg" target="_blank" rel="noopener noreferrer">
+                    {copy.site}
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>{copy.developer}</h3>
+              <strong className="landing-developer-name">{DEVELOPER.name}</strong>
+              <div className="landing-developer-links">
+                {DEVELOPER.links.map(({ icon: Icon, label, href }) => (
+                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>
+                    <Icon size={18} aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="landing-container landing-footer-bottom">
+            © {new Date().getFullYear()} {copy.college}
           </div>
         </footer>
       </div>
