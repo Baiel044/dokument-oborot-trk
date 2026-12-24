@@ -181,7 +181,6 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 ### Каалоо боюнча
 - [x] Түнкү тема: `utils/theme.js`, `ThemeToggle`, түстөр `styles.css` → `:root[data-theme="dark"]`. Ак тексттин астындагы фон үчүн `--color-*-fill` токендерин колдонуңуз.
 - [x] Toast-билдирмелер (`ToastContext`).
-- [x] Жаңы жылдык жасалга (`components/holiday/`, `utils/holiday.js`): 20-декабрдан 10-январга чейин өзү көрүнүп, өзү жоголот. Жыл автоматтык эсептелет.
 
 ## Иштөө тартиби
 - Өзгөртүүлөр өзүнчө branch'та жасалат → push → GitHub'да PR → колдонуучу Merge басат.
