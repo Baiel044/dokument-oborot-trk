@@ -142,23 +142,23 @@ function findFileAccess(db, user, fileName) {
 router.get("/:fileName", authenticate, (req, res) => {
   const fileName = path.basename(req.params.fileName || "");
   if (!fileName || fileName !== req.params.fileName) {
-    return res.status(400).json({ message: "Некорректное имя файла." });
+    return res.status(400).json({ message: "Файлдын аты туура эмес." });
   }
 
   const db = readDb();
   const access = findFileAccess(db, req.user, fileName);
 
   if (!access) {
-    return res.status(404).json({ message: "Файл не найден в системе." });
+    return res.status(404).json({ message: "Файл системада табылган жок." });
   }
 
   if (!access.allowed) {
-    return res.status(403).json({ message: "Недостаточно прав для просмотра файла." });
+    return res.status(403).json({ message: "Файлды көрүүгө укук жетишсиз." });
   }
 
   const absolutePath = path.join(UPLOAD_DIR, fileName);
   if (!fs.existsSync(absolutePath)) {
-    return res.status(404).json({ message: "Файл отсутствует на сервере." });
+    return res.status(404).json({ message: "Файл серверде жок." });
   }
 
   appendAuditLog({

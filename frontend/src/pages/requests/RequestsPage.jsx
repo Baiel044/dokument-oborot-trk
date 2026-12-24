@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
+import { useDialog } from "../../context/DialogContext";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -28,6 +29,7 @@ export function RequestsPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const toast = useToast();
+  const ask = useDialog();
   const [searchParams] = useSearchParams();
   const targetRequestId = searchParams.get("request") || "";
   const [requests, setRequests] = useState([]);
@@ -231,12 +233,20 @@ export function RequestsPage() {
   }
 
   async function routeDocument(requestItem, route) {
-    const directorComment = window.prompt(t("requests.directorPrompt"), requestItem.directorComment || "");
-    if (directorComment === null) {
+    const answer = await ask({
+      title: route.label,
+      text: requestItem.documentTitle,
+      confirmLabel: labels.routeSend,
+      fields: [
+        { name: "comment", label: t("requests.directorPrompt"), value: requestItem.directorComment || "", multiline: true },
+        { name: "signature", label: t("requests.signaturePrompt"), value: user.fullName },
+      ],
+    });
+    if (!answer) {
       return;
     }
-
-    const signatureName = window.prompt(t("requests.signaturePrompt"), user.fullName) || user.fullName;
+    const directorComment = answer.comment;
+    const signatureName = answer.signature.trim() || user.fullName;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/status`, {
@@ -256,12 +266,20 @@ export function RequestsPage() {
   }
 
   async function approveDocument(requestItem) {
-    const directorComment = window.prompt(t("requests.directorPrompt"), requestItem.directorComment || "");
-    if (directorComment === null) {
+    const answer = await ask({
+      title: t("requests.approve"),
+      text: requestItem.documentTitle,
+      confirmLabel: t("requests.approve"),
+      fields: [
+        { name: "comment", label: t("requests.directorPrompt"), value: requestItem.directorComment || "", multiline: true },
+        { name: "signature", label: t("requests.signaturePrompt"), value: user.fullName },
+      ],
+    });
+    if (!answer) {
       return;
     }
-
-    const signatureName = window.prompt(t("requests.signaturePrompt"), user.fullName) || user.fullName;
+    const directorComment = answer.comment;
+    const signatureName = answer.signature.trim() || user.fullName;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/status`, {
@@ -281,10 +299,18 @@ export function RequestsPage() {
   }
 
   async function submitRequest(requestItem) {
-    const comment = window.prompt(t("requests.resubmitPrompt"), requestItem.comment || "");
-    if (comment === null) {
+    const answer = await ask({
+      title: t("requests.sendToDirector"),
+      text: requestItem.documentTitle,
+      confirmLabel: t("requests.sendToDirector"),
+      fields: [
+        { name: "comment", label: t("requests.resubmitPrompt"), value: requestItem.comment || "", multiline: true },
+      ],
+    });
+    if (!answer) {
       return;
     }
+    const comment = answer.comment;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/submit`, { comment });
@@ -346,10 +372,18 @@ export function RequestsPage() {
   }
 
   async function completeRequest(requestItem) {
-    const comment = window.prompt(t("requests.completePrompt"), requestItem.completedComment || "");
-    if (comment === null) {
+    const answer = await ask({
+      title: t("requests.markCompleted"),
+      text: requestItem.documentTitle,
+      confirmLabel: t("requests.markCompleted"),
+      fields: [
+        { name: "comment", label: t("requests.completePrompt"), value: requestItem.completedComment || "", multiline: true },
+      ],
+    });
+    if (!answer) {
       return;
     }
+    const comment = answer.comment;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/complete`, { comment });
@@ -386,10 +420,18 @@ export function RequestsPage() {
   }
 
   async function returnBeforeSignature(requestItem) {
-    const directorComment = window.prompt(t("requests.directorPrompt"), requestItem.directorComment || "");
-    if (directorComment === null) {
+    const answer = await ask({
+      title: t("requests.returnForRevision"),
+      text: requestItem.documentTitle,
+      confirmLabel: t("requests.returnForRevision"),
+      fields: [
+        { name: "comment", label: t("requests.directorPrompt"), value: requestItem.directorComment || "", multiline: true },
+      ],
+    });
+    if (!answer) {
       return;
     }
+    const directorComment = answer.comment;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/status`, {
@@ -408,10 +450,19 @@ export function RequestsPage() {
   }
 
   async function rejectRequest(requestItem) {
-    const directorComment = window.prompt(t("requests.rejectPrompt"), requestItem.directorComment || "");
-    if (directorComment === null) {
+    const answer = await ask({
+      title: t("requests.reject"),
+      text: requestItem.documentTitle,
+      confirmLabel: t("requests.reject"),
+      tone: "danger",
+      fields: [
+        { name: "comment", label: t("requests.rejectPrompt"), value: requestItem.directorComment || "", multiline: true },
+      ],
+    });
+    if (!answer) {
       return;
     }
+    const directorComment = answer.comment;
 
     try {
       await api.put(`/api/requests/${requestItem.id}/status`, {

@@ -14,7 +14,7 @@ function decorateMessage(message, users) {
   return {
     ...message,
     senderName: sender?.fullName || "Белгисиз",
-    receiverName: isGlobal ? "Общий чат" : receiver?.fullName || departmentTitle || "Бөлүм",
+    receiverName: isGlobal ? "Жалпы чат" : receiver?.fullName || departmentTitle || "Бөлүм",
     departmentTitle,
   };
 }
@@ -101,7 +101,7 @@ router.post("/", authenticate, (req, res) => {
       id: createId("msg"),
       senderId: req.user.id,
       receiverId: null,
-      subject: subject || "Общий чат",
+      subject: subject || "Жалпы чат",
       text,
       isRead: false,
       audienceType: "global",

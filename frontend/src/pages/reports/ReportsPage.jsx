@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useToast } from "../../context/ToastContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
@@ -181,6 +182,7 @@ function buildDateRangeLabel(report, language, labels) {
 
 export function ReportsPage() {
   const { language, t } = useLanguage();
+  const toast = useToast();
   const [report, setReport] = useState(null);
 
   const labels = useMemo(
@@ -237,7 +239,7 @@ export function ReportsPage() {
       link.remove();
       URL.revokeObjectURL(url);
     } catch (_error) {
-      window.alert(labels.exportError);
+      toast.error(labels.exportError);
     }
   }
 

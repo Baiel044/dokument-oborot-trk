@@ -91,7 +91,7 @@ const uploadAvatar = multer({
   storage: avatarStorage,
   fileFilter: (_req, file, cb) => {
     if (!isAllowedAvatarFile(file)) {
-      cb(new Error("Можно загрузить только JPG, PNG или WEBP изображение."));
+      cb(new Error("JPG, PNG же WEBP сүрөтүн гана жүктөөгө болот."));
       return;
     }
 
@@ -109,18 +109,18 @@ router.get("/me", authenticate, (req, res) => {
 router.get("/avatars/:fileName", (req, res) => {
   const fileName = path.basename(req.params.fileName || "");
   if (!fileName || fileName !== req.params.fileName) {
-    return res.status(400).json({ message: "Некорректное имя файла." });
+    return res.status(400).json({ message: "Файлдын аты туура эмес." });
   }
 
   const extension = path.extname(fileName).toLowerCase();
   const mimeType = AVATAR_MIME_TYPES_BY_EXTENSION[extension];
   if (!mimeType) {
-    return res.status(400).json({ message: "Некорректный формат изображения." });
+    return res.status(400).json({ message: "Сүрөттүн форматы туура эмес." });
   }
 
   const absolutePath = path.join(AVATAR_UPLOAD_DIR, fileName);
   if (!absolutePath.startsWith(AVATAR_UPLOAD_DIR) || !fs.existsSync(absolutePath)) {
-    return res.status(404).json({ message: "Фото профиля не найдено." });
+    return res.status(404).json({ message: "Профилдин сүрөтү табылган жок." });
   }
 
   res.setHeader("Content-Type", mimeType);
@@ -130,13 +130,13 @@ router.get("/avatars/:fileName", (req, res) => {
 
 function uploadCurrentUserAvatar(req, res) {
   if (!req.file) {
-    return res.status(400).json({ message: "Выберите изображение профиля." });
+    return res.status(400).json({ message: "Профилдин сүрөтүн тандаңыз." });
   }
 
   const db = readDb();
   const user = db.users.find((item) => item.id === req.user.id);
   if (!user) {
-    return res.status(404).json({ message: "Пользователь не найден." });
+    return res.status(404).json({ message: "Колдонуучу табылган жок." });
   }
 
   const previousAvatarPath = user.avatar || user.avatarPath;
@@ -156,7 +156,7 @@ function uploadCurrentUserAvatar(req, res) {
   });
 
   return res.json({
-    message: "Фото профиля обновлено.",
+    message: "Профилдин сүрөтү жаңырды.",
     user: enrichUser(user),
   });
 }
@@ -626,12 +626,12 @@ router.delete("/:id", authenticate, (req, res) => {
 router.use((error, _req, res, next) => {
   if (error instanceof multer.MulterError) {
     const message = error.code === "LIMIT_FILE_SIZE"
-      ? "Фото профиля должно быть не больше 3 МБ."
-      : "Не удалось загрузить фото профиля.";
+      ? "Профилдин сүрөтү 3 МБ'дан ашпашы керек."
+      : "Профилдин сүрөтүн жүктөө мүмкүн болгон жок.";
     return res.status(400).json({ message });
   }
 
-  if (error?.message === "Можно загрузить только JPG, PNG или WEBP изображение.") {
+  if (error?.message === "JPG, PNG же WEBP сүрөтүн гана жүктөөгө болот.") {
     return res.status(400).json({ message: error.message });
   }
 

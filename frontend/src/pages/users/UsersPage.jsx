@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth } from "../../context/AuthContext";
+import { useDialog } from "../../context/DialogContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../../context/ToastContext";
 import { api } from "../../services/api";
 import { translateDepartment, translateRole, translateUserStatus } from "../../utils/localization";
 
 export function UsersPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
+  const toast = useToast();
+  const ask = useDialog();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -88,18 +92,35 @@ export function UsersPage() {
   }
 
   async function approveUser(id) {
-    await api.post(`/api/users/${id}/approve`, {});
+    try {
+      await api.post(`/api/users/${id}/approve`, {});
+    } catch (error) {
+      toast.error(error.message);
+      return;
+    }
     loadUsers();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
 
   async function rejectUser(item) {
-    const reason = window.prompt(`${labels.confirmReject}: ${item.fullName}\n${labels.rejectReason}`, "");
-    if (reason === null) {
+    const answer = await ask({
+      title: labels.confirmReject,
+      text: item.fullName,
+      confirmLabel: t("requests.reject"),
+      tone: "danger",
+      fields: [{ name: "reason", label: labels.rejectReason, value: "", multiline: true }],
+    });
+    if (!answer) {
       return;
     }
+    const { reason } = answer;
 
-    await api.post(`/api/users/${item.id}/reject`, { reason });
+    try {
+      await api.post(`/api/users/${item.id}/reject`, { reason });
+    } catch (error) {
+      toast.error(error.message);
+      return;
+    }
     loadUsers();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }

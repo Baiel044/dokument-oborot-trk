@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { useDialog } from "../../context/DialogContext";
 import { useToast } from "../../context/ToastContext";
 import { UserPlus } from "lucide-react";
 import { api } from "../../services/api";
@@ -38,6 +39,7 @@ export function AdminPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const toast = useToast();
+  const ask = useDialog();
   const [searchParams, setSearchParams] = useSearchParams();
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditEntityTypes, setAuditEntityTypes] = useState([]);
@@ -288,8 +290,13 @@ export function AdminPage() {
   }
 
   async function deleteUser(item) {
-    const confirmed = window.confirm(`${labels.confirmDelete}: ${item.fullName}?`);
-    if (!confirmed) {
+    const answer = await ask({
+      title: labels.confirmDelete,
+      text: item.fullName,
+      confirmLabel: labels.confirmDelete,
+      tone: "danger",
+    });
+    if (!answer) {
       return;
     }
 
@@ -314,10 +321,17 @@ export function AdminPage() {
   }
 
   async function rejectUser(item) {
-    const reason = window.prompt(`${labels.confirmReject}: ${item.fullName}\n${labels.rejectReason}`, "");
-    if (reason === null) {
+    const answer = await ask({
+      title: labels.confirmReject,
+      text: item.fullName,
+      confirmLabel: t("requests.reject"),
+      tone: "danger",
+      fields: [{ name: "reason", label: labels.rejectReason, value: "", multiline: true }],
+    });
+    if (!answer) {
       return;
     }
+    const { reason } = answer;
 
     try {
       await api.post(`/api/users/${item.id}/reject`, { reason });

@@ -57,8 +57,8 @@ function addOfficialPdfNotification(db, req, document, createdAt) {
   db.notifications.unshift({
     id: createId("notif"),
     userId: document.uploadedBy,
-    title: "Официальный PDF готов",
-    text: `Для документа "${document.title || document.fileName || document.documentNumber || document.id}" сформирован официальный PDF.`,
+    title: "Расмий PDF даяр",
+    text: `"${document.title || document.fileName || document.documentNumber || document.id}" документи үчүн расмий PDF түзүлдү.`,
     targetPath: `/documents?document=${encodeURIComponent(document.id)}`,
     isRead: false,
     createdAt,

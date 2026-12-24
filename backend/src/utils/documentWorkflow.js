@@ -279,6 +279,7 @@ function getEffectiveDocumentCategory(document) {
 module.exports = {
   DEFAULT_DOCUMENT_STATUS,
   DOCUMENT_STATUS_ACTIONS,
+  DOCUMENT_STATUS_LABELS,
   DOCUMENT_STATUS_TRANSITIONS,
   addDocumentNotifications,
   addInitialDocumentHistory,

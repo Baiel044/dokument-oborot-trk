@@ -53,7 +53,7 @@
 ### Frontend
 
 - React 18;
-- Vite 5;
+- Vite 6;
 - React Router DOM;
 - JavaScript;
 - CSS.

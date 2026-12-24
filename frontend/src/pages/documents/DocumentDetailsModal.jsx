@@ -1,5 +1,5 @@
 import { useLanguage } from "../../context/LanguageContext";
-import { translateDocumentCategory } from "../../utils/localization";
+import { translateDocumentCategory, translateRole } from "../../utils/localization";
 import { OfficialPdfButtons } from "./OfficialPdfButtons";
 import { formatDate } from "./documentUtils";
 
@@ -36,7 +36,7 @@ export function DocumentDetailsModal({ document, labels, pdf, onClose, onOpenFil
           </div>
           <div>
             <span>{labels.status}</span>
-            <strong>{document.status || labels.noMark}</strong>
+            <strong>{labels.statuses[document.status] || document.status || labels.noMark}</strong>
           </div>
           <div>
             <span>{labels.date}</span>
@@ -48,7 +48,7 @@ export function DocumentDetailsModal({ document, labels, pdf, onClose, onOpenFil
           </div>
           <div>
             <span>{labels.recipient}</span>
-            <strong>{document.currentRecipientRole || labels.noMark}</strong>
+            <strong>{translateRole(document.currentRecipientRole, language) || labels.noMark}</strong>
           </div>
         </div>
 
@@ -63,11 +63,11 @@ export function DocumentDetailsModal({ document, labels, pdf, onClose, onOpenFil
             <div className="document-modal__history">
               {document.routeHistory.map((step) => (
                 <article key={step.id || `${step.status}-${step.createdAt}`}>
-                  <strong>{step.action || step.status || labels.status}</strong>
+                  <strong>{labels.actions[step.action] || labels.statuses[step.status] || step.action || labels.status}</strong>
                   <span>{formatDate(step.createdAt, language)}</span>
                   <p>
                     {step.userName || labels.author}
-                    {step.userRole ? ` (${step.userRole})` : ""}
+                    {step.userRole ? ` (${translateRole(step.userRole, language)})` : ""}
                   </p>
                   {step.comment ? <small>{step.comment}</small> : null}
                 </article>
