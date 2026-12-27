@@ -31,7 +31,7 @@ function warnAboutDisk({ readDb, writeDb, createId }, now, { usedPercent, freeBy
         userId: user.id,
         title: "Сервердин диски толуп баратат",
         text: `Дисктин ${usedPercent}% толду, ${Math.round(freeBytes / 1024 / 1024)} МБ бош орун калды. Backup'ты жүктөп алып, дискти чоңойтуңуз же керексиз документтерди өчүрүңүз.`,
-        targetPath: "/admin",
+        targetPath: "/admin?tab=system",
         isRead: false,
         createdAt: now.toISOString(),
       });

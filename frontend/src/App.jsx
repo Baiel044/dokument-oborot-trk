@@ -23,6 +23,12 @@ import { lazyWithReload } from "./utils/lazyWithReload";
 // The landing page pulls in animation libraries, so signed-in users never download it.
 const LandingPage = lazyWithReload(() => import("./pages/landing/LandingPage").then((module) => ({ default: module.LandingPage })));
 
+// Administrators have the users, with their settings, on the admin page.
+function UsersRoute() {
+  const { user } = useAuth();
+  return user.roleCode === "ADMIN" ? <Navigate to="/admin" replace /> : <UsersPage />;
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const { t } = useLanguage();
@@ -68,7 +74,7 @@ export default function App() {
 
       <Route element={<ProtectedRoute roles={["ADMIN", "HR"]} />}>
         <Route element={<AppShell />}>
-          <Route path="/users" element={<UsersPage />} />
+          <Route path="/users" element={<UsersRoute />} />
         </Route>
       </Route>
 

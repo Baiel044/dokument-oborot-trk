@@ -343,7 +343,7 @@ test("9. login does not reveal account status without the right password", async
 test("a new registration is announced to administrators only", () => {
   const db = store.readDb();
   const recipients = db.notifications
-    .filter((item) => item.targetPath === "/admin" && item.text.includes("Жаңы Кызматкер"))
+    .filter((item) => item.targetPath === "/admin?tab=pending" && item.text.includes("Жаңы Кызматкер"))
     .map((item) => db.users.find((user) => user.id === item.userId).roleCode);
   assert.ok(recipients.length > 0);
   assert.ok(recipients.every((role) => role === "ADMIN"), recipients.join());

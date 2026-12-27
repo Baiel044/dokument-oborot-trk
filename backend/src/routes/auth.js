@@ -120,7 +120,7 @@ router.post("/register", async (req, res) => {
       userId: item.id,
       title: "Жаңы катталуу",
       text: `${fullName} аккаунт ырастоону күтүп жатат.`,
-      targetPath: "/admin",
+      targetPath: "/admin?tab=pending",
       isRead: false,
       createdAt,
     });
@@ -262,7 +262,7 @@ router.post("/forgot-password", (req, res) => {
           userId: admin.id,
           title: "Сырсөздү калыбына келтирүү өтүнүчү",
           text: `${user.fullName} сырсөздү калыбына келтирүүнү сурады.`,
-          targetPath: "/admin",
+          targetPath: `/admin?user=${encodeURIComponent(user.id)}`,
           isRead: false,
           createdAt: new Date().toISOString(),
         });

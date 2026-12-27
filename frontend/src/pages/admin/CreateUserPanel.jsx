@@ -255,7 +255,7 @@ export function CreateUserPanel({ language, onCreated, onClose }) {
             </label>
             <label className="field">
               <span className="field-label">{copy.role} *</span>
-              <select {...bind("roleCode")} className="select">
+              <select {...bind("roleCode")} className={undefined}>
                 {roleOptions.map((role) => (
                   <option key={role} value={role}>
                     {translateRole(role, language)}
@@ -265,7 +265,7 @@ export function CreateUserPanel({ language, onCreated, onClose }) {
             </label>
             <label className="field">
               <span className="field-label">{copy.department} *</span>
-              <select {...bind("departmentId")} className="select">
+              <select {...bind("departmentId")} className={undefined}>
                 {departmentOptions.map((department) => (
                   <option key={department} value={department}>
                     {translateDepartment(department, language)}
@@ -287,7 +287,7 @@ export function CreateUserPanel({ language, onCreated, onClose }) {
             </label>
             <label className="field">
               <span className="field-label">{copy.status}</span>
-              <select {...bind("status")} className="select">
+              <select {...bind("status")} className={undefined}>
                 {statusOptions.map((status) => (
                   <option key={status} value={status}>
                     {translateUserStatus(status, language)}
