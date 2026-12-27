@@ -33,6 +33,8 @@ export function createInitialForm(language, user) {
     studentGroup: user?.curatorGroup || "",
     studentName: "",
     studentReason: "",
+    students: [""],
+    eventDate: "",
     status: DIRECTOR_REVIEW_STATUS,
     attachment: null,
   };
@@ -56,6 +58,8 @@ export function createEditForm(requestItem) {
     studentGroup: requestItem.studentGroup || "",
     studentName: requestItem.studentName || "",
     studentReason: requestItem.studentReason || "",
+    students: requestItem.students?.length ? requestItem.students : [""],
+    eventDate: requestItem.eventDate || "",
     attachment: null,
   };
 }

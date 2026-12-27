@@ -47,6 +47,8 @@ test("period is kept only for absence and trip requests", () => {
     studentGroup: "",
     studentName: "",
     studentReason: "",
+    students: [],
+    eventDate: "",
   });
   const letter = parseRequestDetails("Кызматтык кат", body).values;
   assert.equal(letter.startDate, "");
@@ -127,15 +129,47 @@ test("curator notice needs the group, the student, the reason and the start date
   assert.equal(values.absenceTime, "");
 });
 
-test("curator notice is listed under its own group", () => {
+test("student request types are listed under their own group", () => {
   const { REQUEST_TYPES, REQUEST_TYPE_GROUPS } = require("../src/utils/catalogs");
   assert.ok(REQUEST_TYPES.includes("Куратордун билдирүүсү"));
+  assert.ok(REQUEST_TYPES.includes("Окутуучунун рапорту"));
   const group = REQUEST_TYPE_GROUPS.find((item) => item.title === "Студенттер боюнча");
-  assert.deepEqual(group?.types, ["Куратордун билдирүүсү"]);
+  assert.deepEqual(group?.types, ["Куратордун билдирүүсү", "Окутуучунун рапорту"]);
 });
 
 test("student fields are dropped from other types", () => {
   const { values } = parseRequestDetails("Кызматтык кат", { studentName: "Асанов", studentGroup: "ИТУ-23" });
   assert.equal(values.studentName, "");
   assert.equal(values.studentGroup, "");
+});
+
+test("teacher report needs the group, the students, the reason and a past date", () => {
+  const type = "Окутуучунун рапорту";
+  const full = {
+    studentGroup: " ПОВ-1-24 ",
+    students: JSON.stringify([" Асанов Бакыт ", "", "Эсенова Айгүл"]),
+    studentReason: " Тартип бузуу ",
+    eventDate: "2026-12-01",
+    startDate: "2026-12-01",
+  };
+  assert.match(parseRequestDetails(type, { ...full, studentGroup: "" }).message, /тайпа/i);
+  for (const students of [undefined, "[]", '["  "]', "not json", '{"a":1}', JSON.stringify(Array(51).fill("А"))]) {
+    assert.match(parseRequestDetails(type, { ...full, students }).message, /студент/i);
+  }
+  assert.match(parseRequestDetails(type, { ...full, studentReason: "" }).message, /себеб/i);
+  for (const eventDate of ["", "01.12.2026", "2026-02-31", "2999-01-01"]) {
+    assert.match(parseRequestDetails(type, { ...full, eventDate }).message, /күн/i);
+  }
+
+  const { values, message } = parseRequestDetails(type, full);
+  assert.equal(message, undefined);
+  assert.equal(values.studentGroup, "ПОВ-1-24");
+  assert.deepEqual(values.students, ["Асанов Бакыт", "Эсенова Айгүл"]);
+  assert.equal(values.studentReason, "Тартип бузуу");
+  assert.equal(values.eventDate, "2026-12-01");
+  assert.equal(values.startDate, "");
+
+  const other = parseRequestDetails("Кызматтык кат", full).values;
+  assert.deepEqual(other.students, []);
+  assert.equal(other.eventDate, "");
 });

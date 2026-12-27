@@ -39,6 +39,7 @@ test("names without Cyrillic letters are left without a suffix", () => {
 
 test("heading depends on the request type", () => {
   assert.equal(getRequestHeading("Кызматтык кат"), "КЫЗМАТТЫК КАТ");
+  assert.equal(getRequestHeading("Окутуучунун рапорту"), "РАПОРТ");
   assert.equal(getRequestHeading("Өргүүгө арыз"), "АРЫЗ");
   assert.equal(getRequestHeading("Жумуштан суранып чыгуу"), "АРЫЗ");
   assert.equal(getRequestHeading(undefined), "АРЫЗ");

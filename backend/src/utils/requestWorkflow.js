@@ -57,6 +57,8 @@ function normalizeRequest(request, users) {
     studentGroup: request.studentGroup || "",
     studentName: request.studentName || "",
     studentReason: request.studentReason || "",
+    students: Array.isArray(request.students) ? request.students : [],
+    eventDate: request.eventDate || "",
     routeHistory: Array.isArray(request.routeHistory)
       ? request.routeHistory.map((step) => ({
           ...step,
@@ -177,6 +179,7 @@ function applyRequestFilters(requests, query) {
       request.studentGroup,
       request.studentName,
       request.studentReason,
+      ...(request.students || []),
       ...(request.items || []).map((item) => item.name),
       request.status,
       request.authorName,

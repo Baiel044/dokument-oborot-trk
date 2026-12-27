@@ -226,6 +226,8 @@ router.put("/:id", authenticate, requireRequestEditPermission, uploadDocumentFil
     studentGroup: req.body.studentGroup ?? request.studentGroup,
     studentName: req.body.studentName ?? request.studentName,
     studentReason: req.body.studentReason ?? request.studentReason,
+    students: req.body.students ?? request.students,
+    eventDate: req.body.eventDate ?? request.eventDate,
   });
   if (details.message) {
     return res.status(400).json({ message: details.message });

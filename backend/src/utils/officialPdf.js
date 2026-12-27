@@ -569,6 +569,23 @@ async function buildOfficialRequestPdf({ request, author, director, addressee = 
     await drawField("Студент", request.studentName);
     await drawField("Себеби", request.studentReason);
   }
+  if (fields.includes("report")) {
+    const students = request.students || [];
+    await drawField("Тайпа", request.studentGroup);
+    if (students.length > 1) {
+      await drawLines(["Студенттер:"], { lineFont: bold, gap: layout.labelGap });
+      for (const [index, name] of students.entries()) {
+        await drawLines(wrap(`${index + 1}. ${name}`, contentWidth - PARAGRAPH_INDENT), {
+          x: margin + PARAGRAPH_INDENT,
+          gap: layout.labelGap,
+        });
+      }
+    } else {
+      await drawField("Студент", students[0]);
+    }
+    await drawField("Себеби", request.studentReason);
+    await drawField("Болгон күнү", formatPeriod(request.eventDate));
+  }
   if (fields.includes("period") && request.startDate) {
     await drawField("Мөөнөтү", formatPeriod(request.startDate, request.endDate));
   }

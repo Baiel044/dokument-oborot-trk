@@ -18,6 +18,7 @@ const POSSESSIVE_ENDINGS = /(уулу|кызы)$/i;
 const REQUEST_HEADINGS = {
   "Кызматтык кат": "КЫЗМАТТЫК КАТ",
   "Куратордун билдирүүсү": "БИЛДИРҮҮ",
+  "Окутуучунун рапорту": "РАПОРТ",
 };
 const DEFAULT_HEADING = "АРЫЗ";
 
@@ -64,7 +65,7 @@ function toAblative(text) {
   });
 }
 
-/** Title in the middle of the letter: "АРЫЗ", "КЫЗМАТТЫК КАТ" for a service letter, "БИЛДИРҮҮ" for a curator's notice. */
+/** Title in the middle of the letter: "АРЫЗ", "КЫЗМАТТЫК КАТ" for a service letter, "БИЛДИРҮҮ" for a curator's notice, "РАПОРТ" for a teacher's report. */
 function getRequestHeading(type) {
   return REQUEST_HEADINGS[String(type || "").trim()] || DEFAULT_HEADING;
 }
