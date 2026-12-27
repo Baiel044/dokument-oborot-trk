@@ -9,16 +9,16 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { DeadlineBadge } from "../../components/ui/DeadlineBadge";
 import { FolderIllustration } from "../documents/DocumentFolders";
+import { ARCHIVE_VIEWER_ROLES, DocumentsTabs } from "../documents/DocumentsTabs";
 import { translateRequestStatus, translateRequestType, translateRole } from "../../utils/localization";
-
-const VIEWER_ROLES = ["ADMIN", "DIRECTOR", "HR"];
 
 const COPY = {
   ky: {
-    title: "Санариптик архив",
+    title: "Документтер",
     subtitle: "Жөнөткөн жана кабыл алган документтер окуу жылдары боюнча папкаларда сакталат.",
     peopleSubtitle: "Кызматкердин папкасын ачыңыз.",
-    root: "Архив",
+    root: "Папкалар",
+    peopleRoot: "Кызматкерлер",
     search: "Кызматкерди издөө...",
     sent: "Жөнөткөн",
     sentHint: "Арыздар жана жүктөлгөн документтер",
@@ -36,10 +36,11 @@ const COPY = {
     assignmentStatuses: { sent: "Жөнөтүлдү", read: "Окулду", completed: "Аткарылды" },
   },
   ru: {
-    title: "Цифровой архив",
+    title: "Документы",
     subtitle: "Отправленные и полученные документы хранятся в папках по учебным годам.",
     peopleSubtitle: "Откройте папку сотрудника.",
-    root: "Архив",
+    root: "Папки",
+    peopleRoot: "Сотрудники",
     search: "Поиск сотрудника...",
     sent: "Отправленные",
     sentHint: "Заявления и загруженные документы",
@@ -78,7 +79,7 @@ function Folder({ name, hint, count, countLabel, onOpen }) {
 }
 
 /**
- * Each employee's digital archive: Sent / Received folders, each split by academic year.
+ * Second view of the "Documents" section, each employee's digital archive: Sent / Received folders, each split by academic year.
  * The leadership (director, admin, HR) starts from a folder per employee.
  */
 export function ArchivePage() {
@@ -87,7 +88,7 @@ export function ArchivePage() {
   const toast = useToast();
   const copy = COPY[language] || COPY.ky;
   const [params, setParams] = useSearchParams();
-  const isViewer = VIEWER_ROLES.includes(user.roleCode);
+  const isViewer = ARCHIVE_VIEWER_ROLES.includes(user.roleCode);
   const userId = params.get("user") || (isViewer ? "" : user.id);
   const box = params.get("box") || "";
   const year = params.get("year") || "";
@@ -119,7 +120,7 @@ export function ArchivePage() {
   }, [userId, user.id]);
 
   function go(next) {
-    const search = new URLSearchParams();
+    const search = new URLSearchParams({ view: "archive" });
     Object.entries(next).forEach(([key, value]) => value && search.set(key, value));
     setParams(search);
   }
@@ -134,7 +135,7 @@ export function ArchivePage() {
 
   const userParam = isViewer ? userId : "";
   const crumbs = [
-    { label: copy.root, onClick: () => go({}) },
+    { label: isViewer ? copy.peopleRoot : copy.root, onClick: () => go({}) },
     ...(isViewer && archive && userId ? [{ label: archive.user.fullName, onClick: () => go({ user: userParam }) }] : []),
     ...(box ? [{ label: copy[box], onClick: () => go({ user: userParam, box }) }] : []),
     ...(year ? [{ label: year }] : []),
@@ -265,6 +266,7 @@ export function ArchivePage() {
           <p className="page-subtitle">{isViewer && !userId ? copy.peopleSubtitle : copy.subtitle}</p>
         </div>
       </section>
+      <DocumentsTabs active="archive" />
       <section className="panel archive-panel">
         <nav className="archive-breadcrumbs" aria-label={copy.root}>
           {crumbs.map((crumb, index) => (
