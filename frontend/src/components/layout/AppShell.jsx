@@ -47,7 +47,7 @@ const links = [
   { to: "/requests", labelKey: "nav.requests", icon: "requests", group: "workflow" },
   { to: "/documents", labelKey: "nav.documents", icon: "documents", group: "workflow" },
   { to: "/reports", labelKey: "nav.reports", icon: "reports", group: "manage", roles: ["ADMIN", "DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT"] },
-  { to: "/users", labelKey: "nav.users", icon: "users", group: "manage", roles: ["ADMIN", "HR"] },
+  { to: "/users", labelKey: "nav.users", icon: "users", group: "manage", roles: ["HR"] },
   { to: "/admin", labelKey: "nav.admin", icon: "admin", group: "manage", roles: ["ADMIN"] },
   { to: "/profile", labelKey: "nav.profile", icon: "profile", group: "manage" },
 ];

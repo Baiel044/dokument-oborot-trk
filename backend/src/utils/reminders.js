@@ -132,7 +132,7 @@ function collectBackupReminders(db, now = new Date()) {
     .map((user) => ({
       userId: user.id,
       kind: "backup",
-      notification: { userId: user.id, title: "Backup'ты жүктөп алуу убактысы келди", text, targetPath: "/admin" },
+      notification: { userId: user.id, title: "Backup'ты жүктөп алуу убактысы келди", text, targetPath: "/admin?tab=system" },
     }));
 }
 

@@ -42,7 +42,7 @@ frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
     components/ui/             StatCard, EmptyState, LanguageSwitcher
-    pages/                     admin (+ CreateUserPanel), auth, dashboard, documents, messages,
+    pages/                     admin (өтмөктөр: UsersTab, PendingTab, AuditTab), auth, dashboard, documents, messages,
                                notifications, profile, reports, requests, users
     services/api.js            fetch орогучу; `VITE_API_URL` боюнча backend'ге кайрылат
     utils/localization.js      KG/RU котормолору
@@ -189,6 +189,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [x] Күндөр эки тилде тең `24.12.2026, 15:05` түрүндө (`getLocale()`): браузерлерде кыргызча күн форматы жок.
 - [x] Арыздар серверден 20дан бөлүнүп келет (`?limit=&page=&focus=`). Документтер 20дан көрсөтүлөт, бирок азырынча баары бир жүктөлөт (папкалардын саны ушуга таянат).
 - [x] Арыздар бөлүмү: солдо тизме, оңдо тандалган арыз (телефондо бири-бирин алмаштырат, ачылган арыз `?request=<id>` дарегинде). Топтор `GET /api/requests?group=` жана `counts` аркылуу, «Мени күтөт» саны менюда да көрүнөт.
+- [x] Админ панели: өтмөктөр `?tab=pending|audit|system`, колдонуучунун формасы `?user=<id>`, түзүү `?new=1`. Сакталбаган өзгөртүүлөр (`drafts`) башка колдонуучуга өткөндө да калат. Администратордо өзүнчө «Колдонуучулар» менюсу жок, `/users` тизмеси кадрлар бөлүмү үчүн гана.
 - [x] Кирүү, каттоо жана «Сырсөздү унуттуңузбу?» барактарынын жаңы жылдык көрүнүшү (кар, шапка, карточка): `AuthLayout` → `festive`, `utils/holiday.js`. 20-декабрдан 10-январга чейин өзү күйүп, өзү өчөт.
 
 ## Иштөө тартиби

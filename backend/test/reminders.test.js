@@ -86,7 +86,7 @@ test("administrators are reminded weekly once a month has passed without a backu
   const due = collectBackupReminders(db, at("2026-12-31"));
   assert.deepEqual(who(due), ["u_admin:backup"]);
   assert.match(due[0].notification.title, /backup/i);
-  assert.equal(due[0].notification.targetPath, "/admin");
+  assert.equal(due[0].notification.targetPath, "/admin?tab=system");
   assert.deepEqual(collectBackupReminders(db, at("2027-01-06")), [], "not again within a week");
   assert.deepEqual(who(collectBackupReminders(db, at("2027-01-07"))), ["u_admin:backup"]);
 
