@@ -24,7 +24,8 @@ const {
   buildDocumentRouteStep,
   canAttachDocumentFile,
   canChangeDocumentStatus,
-  canViewDocument,
+  getOwnRequestIds,
+  getVisibleDocument,
   decorateDocument,
   getDocumentRecipientRole,
   getDocumentStatus,
@@ -181,8 +182,10 @@ router.get("/", authenticate, (req, res) => {
   const categoryFilter = normalizeDocumentCategory(req.query.category) || String(req.query.category || "").trim();
   const sourceFilter = String(req.query.source || "").trim();
 
-  const documents = [...db.documents]
-    .filter((document) => canViewDocument(req.user, document))
+  const ownRequestIds = getOwnRequestIds(db, req.user);
+  const documents = db.documents
+    .map((document) => getVisibleDocument(req.user, document, ownRequestIds))
+    .filter(Boolean)
     .filter((document) => {
       if (categoryFilter && getEffectiveDocumentCategory(document) !== categoryFilter) {
         return false;
@@ -347,11 +350,12 @@ router.get("/:id", authenticate, (req, res) => {
     return res.status(404).json({ message: "Документ табылган жок." });
   }
 
-  if (!canViewDocument(req.user, document)) {
+  const visibleDocument = getVisibleDocument(req.user, document, getOwnRequestIds(db, req.user));
+  if (!visibleDocument) {
     return res.status(403).json({ message: "Документти көрүүгө укук жетишсиз." });
   }
 
-  res.json({ document: decorateDocument(document, db.users) });
+  res.json({ document: decorateDocument(visibleDocument, db.users) });
 });
 
 router.patch("/:id/status", authenticate, (req, res) => updateDocumentStatusWorkflow(req, res));
@@ -380,7 +384,8 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
     return res.status(404).json({ message: "Документ табылган жок." });
   }
 
-  if (!canViewDocument(req.user, document)) {
+  const visibleDocument = getVisibleDocument(req.user, document, getOwnRequestIds(db, req.user));
+  if (!visibleDocument) {
     return res.status(403).json({ message: "Документти көрүүгө укук жетишсиз." });
   }
 
@@ -388,7 +393,7 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
   const requestLetter = getUsableRequestLetter(document);
   if (requestLetter) {
     return res.json({
-      document: decorateDocument(document, db.users),
+      document: decorateDocument(visibleDocument, db.users),
       officialPdf: buildOfficialPdfResponse(requestLetter),
       officialPdfReused: true,
     });
@@ -407,7 +412,7 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
 
   if (existingOfficialPdf && isOfficialPdfCurrent(existingOfficialPdf)) {
     return res.json({
-      document: decorateDocument(document, db.users),
+      document: decorateDocument(visibleDocument, db.users),
       officialPdf: buildOfficialPdfResponse(existingOfficialPdf),
       officialPdfReused: true,
     });
@@ -455,7 +460,7 @@ router.post("/:id/generate-pdf", authenticate, (req, res) => {
       appendOfficialPdfAudit(req, document, officialPdf, { source: existingOfficialPdf ? "layout-refresh" : "manual" });
 
       return res.json({
-        document: decorateDocument(document, db.users),
+        document: decorateDocument(getVisibleDocument(req.user, document, getOwnRequestIds(db, req.user)), db.users),
         officialPdf: {
           ...officialPdf,
           downloadPath: `/api/files/${officialPdf.fileName}`,

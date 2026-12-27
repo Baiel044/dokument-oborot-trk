@@ -119,6 +119,22 @@ function canViewDocument(user, document) {
   return assignments.some((assignment) => assignment.recipientId === user.id || assignment.senderId === user.id);
 }
 
+/** Ids of the user's own requests: the official document of a signed one belongs to its author too. */
+function getOwnRequestIds(db, user) {
+  return new Set((db.requests || []).filter((request) => request.userId === user.id).map((request) => request.id));
+}
+
+/**
+ * The document as this user may see it, or null when they may not.
+ * The author of a signed request sees its official document, but not the tasks the leadership gave on it.
+ */
+function getVisibleDocument(user, document, ownRequestIds) {
+  if (canViewDocument(user, document)) {
+    return document;
+  }
+  return document.sourceRequestId && ownRequestIds.has(document.sourceRequestId) ? { ...document, assignments: [] } : null;
+}
+
 function isDocumentAssignmentParticipant(user, document) {
   const assignments = Array.isArray(document.assignments) ? document.assignments : [];
   return assignments.some((assignment) => assignment.recipientId === user.id || assignment.senderId === user.id);
@@ -287,7 +303,8 @@ module.exports = {
   buildDocumentRouteStep,
   canAttachDocumentFile,
   canChangeDocumentStatus,
-  canViewDocument,
+  getOwnRequestIds,
+  getVisibleDocument,
   decorateDocument,
   getDocumentRecipientRole,
   getDocumentStatus,

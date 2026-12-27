@@ -2,6 +2,7 @@ const express = require("express");
 const { authenticate } = require("../middleware/auth");
 const { readDb } = require("../data/store");
 const { normalizeRequestStatus } = require("../utils/catalogs");
+const { getOwnRequestIds } = require("../utils/documentWorkflow");
 
 const router = express.Router();
 
@@ -50,7 +51,11 @@ function sortByNewest(items) {
 router.get("/", authenticate, (req, res) => {
   const db = readDb();
   const visibleRequests = db.requests.filter((request) => canViewRequest(req.user, request));
-  const visibleDocuments = db.documents.filter((document) => canViewDocument(req.user, document));
+  // The official document of a signed request is counted for its author too, as in the documents list.
+  const ownRequestIds = getOwnRequestIds(db, req.user);
+  const visibleDocuments = db.documents.filter(
+    (document) => canViewDocument(req.user, document) || ownRequestIds.has(document.sourceRequestId)
+  );
   const myRequests = visibleRequests.filter((request) => request.userId === req.user.id);
   const myInbox = db.messages.filter((message) => message.receiverId === req.user.id);
   const unreadNotifications = db.notifications.filter(
