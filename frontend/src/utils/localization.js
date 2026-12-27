@@ -214,6 +214,17 @@ export const translations = {
       studentStartRequired: "Мөөнөтүн көрсөтүңүз: кайсы күндөн баштап.",
       studentPeriodFrom: "Мөөнөтү: кайсы күндөн",
       studentPeriodTo: "Кайсы күнгө чейин",
+      students: "Студенттер",
+      addStudent: "Студент кошуу",
+      removeStudent: "Студентти өчүрүү",
+      studentsRequired: "Жок дегенде бир студенттин аты-жөнүн жазыңыз.",
+      eventDate: "Болгон күнү",
+      eventDateRequired: "Болгон күнүн көрсөтүңүз: бүгүнкү же мурунку күн.",
+      reportReason: "Рапорттун себеби",
+      chooseReportReason: "Себебин тандаңыз",
+      reportReasonOther: "Башка себеп",
+      reportReasonOwn: "Себебин жазыңыз",
+      reportReasonRequired: "Рапорттун себебин көрсөтүңүз.",
       directorPrompt: "Директордун комментарийи",
       rejectPrompt: "Четке кагуунун себеби",
       signaturePrompt: "Директордун кол тамгасы",
@@ -510,6 +521,17 @@ export const translations = {
       studentStartRequired: "Укажите срок: с какого числа.",
       studentPeriodFrom: "Срок: с какого числа",
       studentPeriodTo: "По какое число",
+      students: "Студенты",
+      addStudent: "Добавить студента",
+      removeStudent: "Удалить студента",
+      studentsRequired: "Укажите ФИО хотя бы одного студента.",
+      eventDate: "Дата события",
+      eventDateRequired: "Укажите дату события: сегодня или раньше.",
+      reportReason: "Причина рапорта",
+      chooseReportReason: "Выберите причину",
+      reportReasonOther: "Другая причина",
+      reportReasonOwn: "Напишите причину",
+      reportReasonRequired: "Укажите причину рапорта.",
       directorPrompt: "Комментарий директора",
       rejectPrompt: "Причина отклонения",
       signaturePrompt: "Подпись директора",
@@ -682,12 +704,22 @@ const REQUEST_TYPE_TITLES = {
   "Күйүүчү май алууга арыз": { ky: "Күйүүчү май алууга арыз", ru: "Заявление на приобретение топлива" },
   "Студенттер боюнча": { ky: "Студенттер боюнча", ru: "По студентам" },
   "Куратордун билдирүүсү": { ky: "Куратордун билдирүүсү", ru: "Уведомление куратора" },
+  "Окутуучунун рапорту": { ky: "Окутуучунун рапорту", ru: "Рапорт преподавателя" },
   "Отпроситься с работы": { ky: "Жумуштан суранып чыгуу", ru: "Отпроситься с работы" },
   "Заявление на отпуск": { ky: "Өргүүгө арыз", ru: "Заявление на отпуск" },
   "Заявление на замену занятий": { ky: "Сабакты алмаштырууга арыз", ru: "Заявление на замену занятий" },
   "Служебная записка": { ky: "Кызматтык кат", ru: "Служебная записка" },
   "Заявление по уважительной причине": { ky: "Жүйөлүү себеп боюнча арыз", ru: "Заявление по уважительной причине" },
 };
+
+// Reasons of a teacher's report. They are saved in Kyrgyz, the language of the official PDF.
+const REPORT_REASON_TITLES = {
+  "Сабакка себепсиз келбөө": { ky: "Сабакка себепсиз келбөө", ru: "Пропуск занятий без уважительной причины" },
+  "Тартип бузуу": { ky: "Тартип бузуу", ru: "Нарушение дисциплины" },
+  "Жетишпөө": { ky: "Жетишпөө", ru: "Неуспеваемость" },
+};
+
+export const REPORT_REASONS = Object.keys(REPORT_REASON_TITLES);
 
 const REQUEST_STATUS_TITLES = {
   Долбоор: { ky: "Долбоор", ru: "Черновик" },
@@ -743,6 +775,10 @@ export function translateUserStatus(value, language) {
 
 export function translateRequestType(value, language) {
   return REQUEST_TYPE_TITLES[value]?.[language] || value;
+}
+
+export function translateReportReason(value, language) {
+  return REPORT_REASON_TITLES[value]?.[language] || value;
 }
 
 export function translateRequestStatus(value, language) {

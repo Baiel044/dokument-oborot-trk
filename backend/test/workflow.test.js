@@ -296,3 +296,36 @@ test("the request list is served in pages and finds the page of a linked request
   const beyond = (await call("GET", "/api/requests?limit=2&page=999", "admin")).data;
   assert.ok(beyond.requests.length > 0, "a page past the end shows the last one");
 });
+
+test("a teacher's report about several students is edited, signed and issued as a PDF", async () => {
+  const students = ["Асанов Бакыт", "Эсенова Айгүл"];
+  const body = {
+    type: "Окутуучунун рапорту",
+    documentTitle: "Сабакка келбөө",
+    reason: "Студенттер сабакка келген жок.",
+    studentGroup: "ПОВ-1-24",
+    students,
+    studentReason: "Сабакка себепсиз келбөө",
+    eventDate: "2026-12-01",
+    status: "Долбоор",
+  };
+  const created = await call("POST", "/api/requests", "teacher", body);
+  assert.equal(created.status, 201);
+  const { id } = created.data.request;
+  assert.deepEqual(created.data.request.students, students);
+
+  // Fields missing from the edit keep their saved values.
+  const edited = await call("PUT", `/api/requests/${id}`, "teacher", { studentReason: "Тартип бузуу" });
+  assert.equal(edited.status, 200);
+  assert.deepEqual(edited.data.request.students, students);
+  assert.equal(edited.data.request.studentReason, "Тартип бузуу");
+  assert.equal(edited.data.request.eventDate, "2026-12-01");
+
+  const found = await call("GET", `/api/requests?q=${encodeURIComponent("эсенова")}`, "teacher");
+  assert.deepEqual(found.data.requests.map((item) => item.id), [id]);
+
+  assert.equal((await call("PUT", `/api/requests/${id}/submit`, "teacher", {})).status, 200);
+  const signed = await call("PUT", `/api/requests/${id}/status`, "director", { status: SIGNED, nextRoleCode: "DIRECTOR" });
+  assert.equal(signed.status, 200);
+  assert.ok(signed.data.request.officialDocument?.filePath);
+});

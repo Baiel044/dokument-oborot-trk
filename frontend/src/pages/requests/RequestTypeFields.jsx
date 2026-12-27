@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useLanguage } from "../../context/LanguageContext";
+import { REPORT_REASONS, translateReportReason } from "../../utils/localization";
 
 // Used only when the server has not sent the field rules yet: the dates stay visible as before.
 const FALLBACK_FIELDS = ["period"];
@@ -7,7 +10,7 @@ export function emptyItem() {
   return { name: "", quantity: "", price: "" };
 }
 
-/** Extra fields of a request type: "period", "amount", "items", "trip", "student". */
+/** Extra fields of a request type: "period", "amount", "items", "trip", "student", "report". */
 export function getTypeFields(typeFields, type) {
   if (!typeFields) {
     return FALLBACK_FIELDS;
@@ -36,6 +39,11 @@ function itemsTotal(items) {
   }, 0);
 }
 
+/** Today's date in college time as "YYYY-MM-DD". */
+function collegeToday() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bishkek" });
+}
+
 /** Checks the type-specific fields the same way the server does. */
 export function validateTypeFields(fields, values, t) {
   const errors = {};
@@ -51,6 +59,20 @@ export function validateTypeFields(fields, values, t) {
     }
     if (!values.startDate) {
       errors.startDate = t("requests.studentStartRequired");
+    }
+  }
+  if (fields.includes("report")) {
+    if (!values.studentGroup.trim()) {
+      errors.studentGroup = t("requests.studentGroupRequired");
+    }
+    if (!values.students.some((name) => name.trim())) {
+      errors.students = t("requests.studentsRequired");
+    }
+    if (!values.studentReason.trim()) {
+      errors.studentReason = t("requests.reportReasonRequired");
+    }
+    if (!values.eventDate || values.eventDate > collegeToday()) {
+      errors.eventDate = t("requests.eventDateRequired");
     }
   }
   if (fields.includes("period") && values.startDate && values.endDate && values.endDate < values.startDate) {
@@ -86,6 +108,12 @@ export function appendTypeFields(payload, fields, values) {
     payload.append("studentName", values.studentName.trim());
     payload.append("studentReason", values.studentReason.trim());
   }
+  if (fields.includes("report")) {
+    payload.append("studentGroup", values.studentGroup.trim());
+    payload.append("students", JSON.stringify(values.students.map((name) => name.trim()).filter(Boolean)));
+    payload.append("studentReason", values.studentReason.trim());
+    payload.append("eventDate", values.eventDate);
+  }
   if (fields.includes("period")) {
     payload.append("startDate", values.startDate);
     payload.append("endDate", values.endDate);
@@ -109,6 +137,127 @@ function FieldError({ message }) {
   return message ? <span className="field-error-text">{message}</span> : null;
 }
 
+/** The group; a curator's own group is filled in from the profile. */
+function GroupField({ values, errors, onChange, t, groupFromProfile }) {
+  return (
+    <label>
+      {t("requests.studentGroup")}
+      <input
+        className={errors.studentGroup ? "input-error" : ""}
+        value={values.studentGroup}
+        onChange={(event) => onChange("studentGroup", event.target.value)}
+        placeholder={t("requests.studentGroupPlaceholder")}
+      />
+      {groupFromProfile && values.studentGroup === groupFromProfile ? (
+        <span className="field-hint">{t("requests.studentGroupHint")}</span>
+      ) : null}
+      <FieldError message={errors.studentGroup} />
+    </label>
+  );
+}
+
+const OTHER_REASON = "other";
+const MAX_STUDENTS = 50;
+
+/** Fields of a teacher's report: the group, the students, the reason (from the list or typed) and the date. */
+function ReportFields({ values, errors, onChange, t, fullWidthClass, groupFromProfile }) {
+  const { language } = useLanguage();
+  const [otherChosen, setOtherChosen] = useState(false);
+  const isListed = REPORT_REASONS.includes(values.studentReason);
+  const isOther = !isListed && (otherChosen || Boolean(values.studentReason));
+
+  function chooseReason(value) {
+    setOtherChosen(value === OTHER_REASON);
+    onChange("studentReason", value === OTHER_REASON ? "" : value);
+  }
+
+  return (
+    <>
+      <GroupField values={values} errors={errors} onChange={onChange} t={t} groupFromProfile={groupFromProfile} />
+      <label>
+        {t("requests.eventDate")}
+        <input
+          className={errors.eventDate ? "input-error" : ""}
+          type="date"
+          max={collegeToday()}
+          value={values.eventDate}
+          onChange={(event) => onChange("eventDate", event.target.value)}
+        />
+        <FieldError message={errors.eventDate} />
+      </label>
+      <div className={`${fullWidthClass} request-items`}>
+        <span className="request-items__title">{t("requests.students")}</span>
+        {values.students.map((name, index) => (
+          <div className="request-items__row request-items__row--student" key={index}>
+            <span>{index + 1}</span>
+            <input
+              className={errors.students ? "input-error" : ""}
+              aria-label={`${t("requests.studentName")} ${index + 1}`}
+              value={name}
+              onChange={(event) =>
+                onChange("students", values.students.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)))
+              }
+              placeholder={t("requests.studentNamePlaceholder")}
+            />
+            <button
+              className="icon-button"
+              type="button"
+              aria-label={`${t("requests.removeStudent")} ${index + 1}`}
+              title={t("requests.removeStudent")}
+              disabled={values.students.length === 1}
+              onClick={() => onChange("students", values.students.filter((_, itemIndex) => itemIndex !== index))}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+        <button
+          className="ghost-button request-items__add"
+          type="button"
+          disabled={values.students.length >= MAX_STUDENTS}
+          onClick={() => onChange("students", [...values.students, ""])}
+        >
+          <Plus size={16} aria-hidden="true" />
+          {t("requests.addStudent")}
+        </button>
+        <FieldError message={errors.students} />
+      </div>
+      <label className={isOther ? "" : fullWidthClass}>
+        {t("requests.reportReason")}
+        <select
+          className={errors.studentReason && !isOther ? "input-error" : ""}
+          value={isOther ? OTHER_REASON : values.studentReason}
+          onChange={(event) => chooseReason(event.target.value)}
+        >
+          <option value="">{t("requests.chooseReportReason")}</option>
+          {REPORT_REASONS.map((reason) => (
+            <option key={reason} value={reason}>
+              {translateReportReason(reason, language)}
+            </option>
+          ))}
+          <option value={OTHER_REASON}>{t("requests.reportReasonOther")}</option>
+        </select>
+        {isOther ? null : <FieldError message={errors.studentReason} />}
+      </label>
+      {isOther ? (
+        <label>
+          {t("requests.reportReasonOwn")}
+          <input
+            className={errors.studentReason ? "input-error" : ""}
+            value={values.studentReason}
+            maxLength={300}
+            onChange={(event) => {
+              setOtherChosen(true);
+              onChange("studentReason", event.target.value);
+            }}
+          />
+          <FieldError message={errors.studentReason} />
+        </label>
+      ) : null}
+    </>
+  );
+}
+
 /** Form fields that depend on the request type. Rendered straight into the form grid. */
 export function RequestTypeFields({ fields, values, errors, onChange, t, fullWidthClass, groupFromProfile = "" }) {
   const isStudent = fields.includes("student");
@@ -124,19 +273,7 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
     <>
       {isStudent ? (
         <>
-          <label>
-            {t("requests.studentGroup")}
-            <input
-              className={errors.studentGroup ? "input-error" : ""}
-              value={values.studentGroup}
-              onChange={(event) => onChange("studentGroup", event.target.value)}
-              placeholder={t("requests.studentGroupPlaceholder")}
-            />
-            {groupFromProfile && values.studentGroup === groupFromProfile ? (
-              <span className="field-hint">{t("requests.studentGroupHint")}</span>
-            ) : null}
-            <FieldError message={errors.studentGroup} />
-          </label>
+          <GroupField values={values} errors={errors} onChange={onChange} t={t} groupFromProfile={groupFromProfile} />
           <label>
             {t("requests.studentName")}
             <input
@@ -158,6 +295,17 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
             <FieldError message={errors.studentReason} />
           </label>
         </>
+      ) : null}
+
+      {fields.includes("report") ? (
+        <ReportFields
+          values={values}
+          errors={errors}
+          onChange={onChange}
+          t={t}
+          fullWidthClass={fullWidthClass}
+          groupFromProfile={groupFromProfile}
+        />
       ) : null}
 
       {fields.includes("period") ? (
@@ -304,11 +452,13 @@ export function RequestTypeFields({ fields, values, errors, onChange, t, fullWid
 
 /** Read-only view of the type-specific fields in a request card. */
 export function RequestTypeSummary({ item, fields, t }) {
+  const { language } = useLanguage();
+  const hasReport = fields.includes("report") && item.students?.length > 0;
   const hasStudent = fields.includes("student") && (item.studentGroup || item.studentName || item.studentReason);
   const hasTrip = fields.includes("trip") && (item.destination || item.purpose);
   const hasItems = fields.includes("items") && item.items?.length > 0;
   const hasAmount = fields.includes("amount") && typeof item.amount === "number";
-  if (!hasStudent && !hasTrip && !hasItems && !hasAmount) {
+  if (!hasStudent && !hasReport && !hasTrip && !hasItems && !hasAmount) {
     return null;
   }
 
@@ -327,6 +477,30 @@ export function RequestTypeSummary({ item, fields, t }) {
           <div>
             <dt>{t("requests.studentReason")}</dt>
             <dd>{item.studentReason}</dd>
+          </div>
+        </dl>
+      ) : null}
+      {hasReport ? (
+        <dl>
+          <div>
+            <dt>{t("requests.studentGroup")}</dt>
+            <dd>{item.studentGroup}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.eventDate")}</dt>
+            <dd>{item.eventDate.split("-").reverse().join(".")}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.reportReason")}</dt>
+            <dd>{translateReportReason(item.studentReason, language)}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.students")}</dt>
+            {item.students.map((name, index) => (
+              <dd key={index}>
+                {index + 1}. {name}
+              </dd>
+            ))}
           </div>
         </dl>
       ) : null}
