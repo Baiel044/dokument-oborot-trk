@@ -249,6 +249,7 @@ test("menu badges count only the user's own unread messages and notifications", 
   const receiverId = store.readDb().users.find((user) => user.username === "hr").id;
   await call("POST", "/api/messages", "director", { receiverId, text: "Салам" });
   assert.deepEqual(await badges("hr"), {
+    waitingRequests: 0,
     unreadMessages: before.hr.unreadMessages + 1,
     unreadNotifications: before.hr.unreadNotifications + 1,
   });
@@ -295,6 +296,31 @@ test("the request list is served in pages and finds the page of a linked request
 
   const beyond = (await call("GET", "/api/requests?limit=2&page=999", "admin")).data;
   assert.ok(beyond.requests.length > 0, "a page past the end shows the last one");
+});
+
+test("the request list is split into groups with their counts", async () => {
+  const waiting = await createRequest({ documentTitle: "Топ: күтүүдө" });
+  const later = await createRequest({ documentTitle: "Топ: кийинчерээк" });
+  const signed = await createRequest({ documentTitle: "Топ: кол коюлган" });
+  const returned = await createRequest({ documentTitle: "Топ: кайтарылган" });
+  await setRequestStatus(signed.id, "director", { status: SIGNED });
+  await setRequestStatus(returned.id, "director", { status: "Окутуучуга кайтарылды", nextRoleCode: "TEACHER" });
+  const db = store.readDb();
+  db.requests.find((item) => item.id === waiting.id).dueDate = "2026-01-05";
+  db.requests.find((item) => item.id === later.id).dueDate = "2026-01-06";
+  store.writeDb(db);
+
+  const list = async (query, who = "director") => (await call("GET", `/api/requests?q=${encodeURIComponent("Топ:")}${query}`, who)).data;
+  const review = await list("&group=review");
+  assert.deepEqual(review.requests.map((item) => item.id), [waiting.id, later.id], "the closest deadline comes first");
+  assert.equal(review.total, 2);
+  assert.deepEqual(review.counts, { all: 4, review: 2, signed: 1, returned: 1, draft: 0, rejected: 0 });
+  assert.deepEqual((await list("&group=signed", "teacher")).requests.map((item) => item.id), [signed.id]);
+  assert.equal((await list("")).total, 4);
+
+  const waitingCount = (await call("GET", "/api/requests", "director")).data.counts.review;
+  assert.equal((await call("GET", "/api/notifications/badges", "director")).data.waitingRequests, waitingCount);
+  assert.equal((await call("GET", "/api/notifications/badges", "teacher")).data.waitingRequests, 0);
 });
 
 test("a teacher's report about several students is edited, signed and issued as a PDF", async () => {

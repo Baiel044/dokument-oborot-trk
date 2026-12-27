@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Pagination } from "../../components/ui/Pagination";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -8,16 +9,19 @@ import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { api } from "../../services/api";
-import { RequestCard } from "./RequestCard";
 import { RequestCreateForm } from "./RequestCreateForm";
 import { RequestEditForm } from "./RequestEditForm";
+import { RequestDetail } from "./RequestDetail";
 import { RequestFilters } from "./RequestFilters";
+import { RequestList } from "./RequestList";
 import { appendTypeFields, getTypeFields, validateTypeFields } from "./RequestTypeFields";
 import { REQUEST_LABELS } from "./requestLabels";
 import {
   DEFAULT_ABSENCE_TIME,
+  DRAFT_STATUS,
   STATUS_REJECTED,
   STATUS_RETURNED,
+  STATUS_SIGNED,
   STATUS_TO_ACADEMIC_OFFICE,
   STATUS_TO_ACCOUNTING,
   STATUS_TO_HR,
@@ -27,32 +31,35 @@ import {
 } from "./requestUtils";
 
 const PAGE_SIZE = 20;
+const EMPTY_FILTERS = { group: "", status: "", type: "", recipientRole: "", official: "", query: "", dateFrom: "", dateTo: "" };
+const PANEL_FILTERS = ["status", "type", "recipientRole", "official", "dateFrom", "dateTo"];
 
 export function RequestsPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
   const toast = useToast();
   const ask = useDialog();
-  const [searchParams] = useSearchParams();
-  const targetRequestId = searchParams.get("request") || "";
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The opened request lives in the address, so "back" on a phone returns to the list.
+  const openId = searchParams.get("request") || "";
+  const canCreate = user.roleCode === "TEACHER";
+  const canReview = ["DIRECTOR", "ADMIN"].includes(user.roleCode);
+  const isCreating = canCreate && searchParams.get("new") === "1";
+  // A request opened by a link: the server returns the page that contains it.
+  const [focus, setFocus] = useState({ id: openId });
+  // The opened request when it is not in the shown list: just approved, or found only by its link.
+  const [extraRequest, setExtraRequest] = useState(null);
+  const [counts, setCounts] = useState({});
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const [requests, setRequests] = useState([]);
   const [total, setTotal] = useState(0);
-  // Page 0: not chosen yet, the server opens the page with the request from the link.
+  // Page 0: not chosen yet, the server opens the page with the focused request.
   const [page, setPage] = useState(0);
-  const [isCreating, setIsCreating] = useState(searchParams.get("new") === "1");
   const [requestTypes, setRequestTypes] = useState([]);
   const [requestTypeGroups, setRequestTypeGroups] = useState([]);
   const [requestTypeFields, setRequestTypeFields] = useState(null);
   const [requestStatuses, setRequestStatuses] = useState([]);
-  const [filters, setFilters] = useState({
-    status: "",
-    type: "",
-    recipientRole: "",
-    official: "",
-    query: "",
-    dateFrom: "",
-    dateTo: "",
-  });
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, group: canReview && !openId ? "review" : "" });
   const [form, setForm] = useState(() => createInitialForm(language, user));
   const [editingRequestId, setEditingRequestId] = useState("");
   const [editForm, setEditForm] = useState(null);
@@ -61,6 +68,7 @@ export function RequestsPage() {
   const [error, setError] = useState("");
   const [editError, setEditError] = useState("");
   const lastLoad = useRef(0);
+  const listScroll = useRef(0);
   const [shownPage, setShownPage] = useState(1);
   const [requestsLoaded, setRequestsLoaded] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
@@ -98,6 +106,7 @@ export function RequestsPage() {
   useEffect(() => {
     loadPage();
   }, [
+    filters.group,
     filters.status,
     filters.type,
     filters.recipientRole,
@@ -106,19 +115,19 @@ export function RequestsPage() {
     filters.dateFrom,
     filters.dateTo,
     page,
-    targetRequestId,
+    focus,
   ]);
 
-  // A link to another request opens the page that contains it.
+  // A link to a request that is not on the screen: look for it among all of them.
   useEffect(() => {
-    setPage(0);
-  }, [targetRequestId]);
-
-  useEffect(() => {
-    if (searchParams.get("new") === "1") {
-      setIsCreating(true);
+    const isShown = openId === extraRequest?.id || requests.some((item) => item.id === openId);
+    const isLoading = !requestsLoaded && openId === focus.id;
+    if (openId && !isShown && !isLoading) {
+      setFilters(EMPTY_FILTERS);
+      setPage(0);
+      setFocus({ id: openId });
     }
-  }, [searchParams]);
+  }, [openId]);
 
   useEffect(() => {
     setForm((current) => {
@@ -155,6 +164,7 @@ export function RequestsPage() {
 
   async function loadPage() {
     const params = new URLSearchParams();
+    if (filters.group) params.set("group", filters.group);
     if (filters.status) params.set("status", filters.status);
     if (filters.type) params.set("type", filters.type);
     if (filters.recipientRole) params.set("recipientRole", filters.recipientRole);
@@ -166,8 +176,8 @@ export function RequestsPage() {
     params.set("limit", PAGE_SIZE);
     if (page) {
       params.set("page", page);
-    } else if (targetRequestId) {
-      params.set("focus", targetRequestId);
+    } else if (focus.id) {
+      params.set("focus", focus.id);
     }
 
     // A slow answer to an earlier filter must not replace the newer list.
@@ -182,6 +192,7 @@ export function RequestsPage() {
         return;
       }
       setRequests(requestsData.requests);
+      setCounts(requestsData.counts || {});
       setTotal(requestsData.total ?? requestsData.requests.length);
       setPage((current) => (current ? requestsData.page || 1 : current));
       setShownPage(requestsData.page || 1);
@@ -189,6 +200,13 @@ export function RequestsPage() {
       setRequestTypeGroups(catalogs.requestTypeGroups || []);
       setRequestTypeFields(catalogs.requestTypeFields || null);
       setRequestStatuses(catalogs.requestStatuses || []);
+      if (!page && focus.id && !requestsData.requests.some((item) => item.id === focus.id)) {
+        // Already passed on to someone else, but the link still opens it for those who may see it.
+        const found = await api.get(`/api/requests/${encodeURIComponent(focus.id)}`).catch(() => null);
+        if (found && load === lastLoad.current) {
+          setExtraRequest(found.request);
+        }
+      }
     } catch (loadError) {
       toast.error(loadError.message || t("common.requestError"));
     } finally {
@@ -222,22 +240,51 @@ export function RequestsPage() {
     });
   }
 
+  function chooseGroup(group) {
+    updateFilter("group", group);
+    setExtraRequest(null);
+    if (openId) {
+      closeRequest();
+    }
+  }
+
+  function changePage(nextPage) {
+    setPage(nextPage);
+    setExtraRequest(null);
+    if (openId) {
+      closeRequest();
+    }
+  }
+
+  function openRequest(item) {
+    // On a wide screen going through the list must not fill the browser history.
+    setSearchParams({ request: item.id }, { replace: Boolean(openId) });
+    listScroll.current = window.scrollY;
+  }
+
+  function closeRequest() {
+    setSearchParams({}, { replace: true });
+  }
+
+  /** The list after an action; the request that left it gives its place to the next one. */
+  function afterAction() {
+    setExtraRequest(null);
+    if (openId) {
+      closeRequest();
+    }
+    loadPage();
+    window.dispatchEvent(new Event("app:badges-refresh"));
+  }
+
   function updateFilter(name, value) {
     setPage(1);
-    setFilters((current) => ({ ...current, [name]: value }));
+    // A status may belong to another tab, so it is looked for in all of them.
+    setFilters((current) => ({ ...current, ...(name === "status" && value ? { group: "" } : {}), [name]: value }));
   }
 
   function resetFilters() {
     setPage(1);
-    setFilters({
-      status: "",
-      type: "",
-      recipientRole: "",
-      official: "",
-      query: "",
-      dateFrom: "",
-      dateTo: "",
-    });
+    setFilters((current) => ({ ...EMPTY_FILTERS, group: current.group, query: current.query }));
   }
 
   async function handleSubmit(event) {
@@ -267,10 +314,11 @@ export function RequestsPage() {
       await api.post("/api/requests", payload);
       setForm(createInitialForm(language, user));
       setFieldErrors({});
-      setIsCreating(false);
-      toast.success(t("requests.success"));
-      loadPage();
-      window.dispatchEvent(new Event("app:badges-refresh"));
+      toast.success(form.status === DRAFT_STATUS ? labels.draftSaved : t("requests.success"));
+      setPage(1);
+      setFilters(EMPTY_FILTERS);
+      afterAction();
+      closeRequest();
     } catch (submitError) {
       setError(submitError.message);
     }
@@ -305,8 +353,7 @@ export function RequestsPage() {
     }
 
     toast.success(t("toast.routed"));
-    loadPage();
-    window.dispatchEvent(new Event("app:badges-refresh"));
+    afterAction();
   }
 
   async function approveDocument(requestItem) {
@@ -325,19 +372,24 @@ export function RequestsPage() {
     const directorComment = answer.comment;
     const signatureName = answer.signature.trim() || user.fullName;
 
+    let approved;
     try {
-      await api.put(`/api/requests/${requestItem.id}/status`, {
-        status: "Директор кол койду",
+      const result = await api.put(`/api/requests/${requestItem.id}/status`, {
+        status: STATUS_SIGNED,
         nextRoleCode: "DIRECTOR",
         directorComment,
         signatureName,
       });
+      approved = result.request;
     } catch (actionError) {
       toast.error(actionError.message || t("common.requestError"));
       return;
     }
 
     toast.stamp(t("toast.stamp"), t("toast.approved"));
+    // Stays open although it leaves "waiting for me": the next step is to send it to a department.
+    setExtraRequest(approved);
+    setSearchParams({ request: approved.id }, { replace: true });
     loadPage();
     window.dispatchEvent(new Event("app:badges-refresh"));
   }
@@ -364,8 +416,7 @@ export function RequestsPage() {
     }
 
     toast.success(t("toast.resubmitted"));
-    loadPage();
-    window.dispatchEvent(new Event("app:badges-refresh"));
+    afterAction();
   }
 
   function startEditRequest(requestItem) {
@@ -383,6 +434,7 @@ export function RequestsPage() {
 
   async function saveEditedRequest(event, requestItem) {
     event.preventDefault();
+    const sendNow = event.nativeEvent.submitter?.value === "send";
     setEditError("");
 
     const validationErrors = validateRequestForm(editForm);
@@ -405,11 +457,18 @@ export function RequestsPage() {
       }
 
       await api.put(`/api/requests/${requestItem.id}`, payload);
-      setEditingRequestId("");
-      setEditForm(null);
-      setEditFieldErrors({});
-      toast.success(labels.editSuccess);
-      loadPage();
+      if (sendNow) {
+        await api.put(`/api/requests/${requestItem.id}/submit`, { comment: editForm.comment.trim() });
+      }
+      cancelEditRequest();
+      if (sendNow) {
+        toast.success(t("toast.resubmitted"));
+        afterAction();
+      } else {
+        toast.success(labels.editSuccess);
+        setExtraRequest(null);
+        loadPage();
+      }
     } catch (submitError) {
       setEditError(submitError.message);
     }
@@ -437,8 +496,7 @@ export function RequestsPage() {
     }
 
     toast.success(t("toast.completed"));
-    loadPage();
-    window.dispatchEvent(new Event("app:badges-refresh"));
+    afterAction();
   }
 
   function askToDeleteRequest(requestItem) {
@@ -453,9 +511,8 @@ export function RequestsPage() {
     try {
       await api.delete(`/api/requests/${deleteCandidate.id}`);
       setDeleteCandidate(null);
-      loadPage();
       toast.success(t("toast.requestDeleted"));
-      window.dispatchEvent(new Event("app:badges-refresh"));
+      afterAction();
     } catch (submitError) {
       setDeleteError(submitError.message || labels.deleteError);
     } finally {
@@ -489,8 +546,7 @@ export function RequestsPage() {
     }
 
     toast.success(t("toast.returned"));
-    loadPage();
-    window.dispatchEvent(new Event("app:badges-refresh"));
+    afterAction();
   }
 
   async function rejectRequest(requestItem) {
@@ -519,8 +575,7 @@ export function RequestsPage() {
     }
 
     toast.success(t("toast.rejected"));
-    loadPage();
-    window.dispatchEvent(new Event("app:badges-refresh"));
+    afterAction();
   }
 
   async function openRequestFile(filePath) {
@@ -531,7 +586,20 @@ export function RequestsPage() {
     }
   }
 
-  const canCreateAppeal = user.roleCode === "TEACHER";
+  const opened = [...requests, extraRequest].find((item) => item && item.id === openId);
+  // A wide screen always shows a request next to the list; a phone shows the list until one is opened.
+  const selected = opened || requests[0];
+  const isOpened = Boolean(opened);
+
+  // On a phone the request replaces the list: it starts at its top, and the list comes back where it was.
+  useLayoutEffect(() => {
+    if (window.matchMedia("(max-width: 960px)").matches) {
+      window.scrollTo(0, isOpened ? 0 : listScroll.current);
+    }
+  }, [isOpened]);
+
+  const groups = canReview ? labels.groups : canCreate ? labels.teacherGroups : null;
+  const activeFilters = PANEL_FILTERS.filter((name) => filters[name]).length;
   const catalogs = { types: requestTypes, groups: requestTypeGroups, fields: requestTypeFields };
   const cardActions = {
     openFile: openRequestFile,
@@ -545,88 +613,139 @@ export function RequestsPage() {
     route: routeDocument,
   };
 
-  return (
-    <div className="page-stack">
-      {canCreateAppeal && isCreating ? (
+  const nothingWaiting = canReview && filters.group === "review" && !filters.query.trim() && !activeFilters;
+  const emptyList = (
+    <EmptyState
+      title={nothingWaiting ? labels.nothingWaiting : t("requests.noDocuments")}
+      text={nothingWaiting ? labels.nothingWaitingText : t("requests.noDocumentsText")}
+    />
+  );
+
+  if (isCreating) {
+    return (
+      <div className="page-stack">
         <RequestCreateForm
           form={form}
           errors={fieldErrors}
           error={error}
           catalogs={catalogs}
           groupFromProfile={user.curatorGroup || ""}
+          labels={labels}
           onChange={updateField}
           onSubmit={handleSubmit}
-          onCancel={() => setIsCreating(false)}
-          cancelLabel={labels.cancelEdit}
+          onCancel={closeRequest}
         />
-      ) : null}
+      </div>
+    );
+  }
 
-      <section className="panel requests-list-panel">
-        <div className="panel__header requests-list-panel__header">
-          <h3>{labels.listTitle}</h3>
-          {canCreateAppeal && !isCreating ? (
-            <button className="primary-button request-create-button" type="button" onClick={() => setIsCreating(true)}>
-              {labels.createNew}
-            </button>
-          ) : null}
-          <span className="tag">
-            {labels.found}: {requestsLoaded ? total : "…"}
-          </span>
+  return (
+    <div className={`page-stack requests-page ${opened ? "is-request-open" : ""}`}>
+      <div className="requests-toolbar">
+        <h2>{labels.listTitle}</h2>
+        {canCreate ? (
+          <button className="primary-button" type="button" onClick={() => setSearchParams({ new: "1" })}>
+            {labels.createNew}
+          </button>
+        ) : null}
+
+        {groups ? (
+          <div className="request-groups" role="group" aria-label={labels.groupsLabel}>
+            {Object.entries(groups)
+              .filter(([key]) => !(canReview && key === "draft"))
+              .map(([key, label]) => {
+                const group = key === "all" ? "" : key;
+                return (
+                  <button key={key} type="button" aria-pressed={filters.group === group} onClick={() => chooseGroup(group)}>
+                    {label}
+                    <span>{counts[key] ?? "…"}</span>
+                  </button>
+                );
+              })}
+          </div>
+        ) : null}
+
+        <div className="requests-toolbar__search">
+          <input
+            type="search"
+            value={filters.query}
+            onChange={(event) => updateFilter("query", event.target.value)}
+            placeholder={labels.queryPlaceholder}
+            aria-label={labels.query}
+          />
+          <button
+            className="ghost-button"
+            type="button"
+            aria-expanded={areFiltersOpen}
+            aria-controls="request-filters"
+            onClick={() => setAreFiltersOpen((current) => !current)}
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {labels.filter}
+            {activeFilters ? <span className="requests-toolbar__count">{activeFilters}</span> : null}
+          </button>
         </div>
 
-        <RequestFilters
-          filters={filters}
-          statuses={requestStatuses}
-          catalogs={catalogs}
-          labels={labels}
-          onChange={updateFilter}
-          onReset={resetFilters}
-        />
+        {areFiltersOpen ? (
+          <RequestFilters
+            filters={filters}
+            statuses={requestStatuses}
+            catalogs={catalogs}
+            labels={labels}
+            onChange={updateFilter}
+            onReset={resetFilters}
+          />
+        ) : null}
+      </div>
 
-        <div className="requests-table-head" aria-hidden="true">
-          <span>{labels.tableNo}</span>
-          <span>{labels.tableTitle}</span>
-          <span>{labels.tableAuthor}</span>
-          <span>{labels.tableStatus}</span>
-          <span>{labels.tableDate}</span>
-          <span>{labels.tableRecipient}</span>
-          <span />
-        </div>
-
-        {!requestsLoaded ? (
+      {!requestsLoaded ? (
+        <section className="panel">
           <PageSkeleton variant="list" rows={4} label={t("common.loading")} />
-        ) : requests.length ? (
-          requests.map((item) => (
-            <RequestCard
-              key={item.id}
-              item={item}
-              user={user}
-              highlighted={targetRequestId === item.id}
-              labels={labels}
-              typeFields={requestTypeFields}
-              directorRoutes={directorRoutes}
-              actions={cardActions}
-            >
-              {editingRequestId === item.id && editForm ? (
-                <RequestEditForm
-                  item={item}
-                  form={editForm}
-                  errors={editFieldErrors}
-                  error={editError}
-                  catalogs={catalogs}
-                  labels={labels}
-                  onChange={updateEditField}
-                  onSubmit={(event) => saveEditedRequest(event, item)}
-                  onCancel={cancelEditRequest}
-                />
-              ) : null}
-            </RequestCard>
-          ))
-        ) : (
-          <EmptyState title={t("requests.noDocuments")} text={t("requests.noDocumentsText")} />
-        )}
-        <Pagination page={shownPage} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
-      </section>
+        </section>
+      ) : selected ? (
+        <div className="requests-split">
+          <section className="panel requests-split__list">
+            {requests.length ? (
+              <RequestList
+                items={requests}
+                selectedId={selected.id}
+                showAuthor={!canCreate}
+                labels={labels}
+                onSelect={openRequest}
+              />
+            ) : (
+              emptyList
+            )}
+            <Pagination page={shownPage} pageSize={PAGE_SIZE} total={total} onChange={changePage} />
+          </section>
+          <RequestDetail
+            key={selected.id}
+            item={selected}
+            user={user}
+            labels={labels}
+            typeFields={requestTypeFields}
+            directorRoutes={directorRoutes}
+            actions={cardActions}
+            onBack={closeRequest}
+          >
+            {editingRequestId === selected.id && editForm ? (
+              <RequestEditForm
+                item={selected}
+                form={editForm}
+                errors={editFieldErrors}
+                error={editError}
+                catalogs={catalogs}
+                labels={labels}
+                onChange={updateEditField}
+                onSubmit={(event) => saveEditedRequest(event, selected)}
+                onCancel={cancelEditRequest}
+              />
+            ) : null}
+          </RequestDetail>
+        </div>
+      ) : (
+        <section className="panel">{emptyList}</section>
+      )}
 
       {deleteCandidate ? (
         <div className="document-modal-backdrop" role="presentation" onClick={() => setDeleteCandidate(null)}>

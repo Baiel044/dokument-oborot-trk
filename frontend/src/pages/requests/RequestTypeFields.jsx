@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { formatDueDate } from "../../components/ui/DeadlineBadge";
 import { useLanguage } from "../../context/LanguageContext";
 import { REPORT_REASONS, translateReportReason } from "../../utils/localization";
 
@@ -458,7 +459,8 @@ export function RequestTypeSummary({ item, fields, t }) {
   const hasTrip = fields.includes("trip") && (item.destination || item.purpose);
   const hasItems = fields.includes("items") && item.items?.length > 0;
   const hasAmount = fields.includes("amount") && typeof item.amount === "number";
-  if (!hasStudent && !hasReport && !hasTrip && !hasItems && !hasAmount) {
+  const hasPeriod = fields.includes("period") && Boolean(item.startDate);
+  if (!hasPeriod && !hasStudent && !hasReport && !hasTrip && !hasItems && !hasAmount) {
     return null;
   }
 
@@ -478,6 +480,24 @@ export function RequestTypeSummary({ item, fields, t }) {
             <dt>{t("requests.studentReason")}</dt>
             <dd>{item.studentReason}</dd>
           </div>
+        </dl>
+      ) : null}
+      {hasPeriod ? (
+        <dl>
+          <div>
+            <dt>{t("requests.startDate")}</dt>
+            <dd>{formatDueDate(item.startDate) || item.startDate}</dd>
+          </div>
+          <div>
+            <dt>{t("requests.endDate")}</dt>
+            <dd>{formatDueDate(item.endDate) || item.endDate || "—"}</dd>
+          </div>
+          {item.absenceTime ? (
+            <div>
+              <dt>{t("requests.absenceTime")}</dt>
+              <dd>{item.absenceTime}</dd>
+            </div>
+          ) : null}
         </dl>
       ) : null}
       {hasReport ? (

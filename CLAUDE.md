@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 123 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 124 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (123 тест)
+npm test                   # backend тесттери (124 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -188,6 +188,7 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [x] Кызматкерлер үчүн нускама: `frontend/public/guide/eduflow-trk-nuskama.pdf`, башкы беттен жана футерден ачылат. Интерфейстеги баскычтардын аты өзгөрсө, аны да жаңыртуу керек.
 - [x] Күндөр эки тилде тең `24.12.2026, 15:05` түрүндө (`getLocale()`): браузерлерде кыргызча күн форматы жок.
 - [x] Арыздар серверден 20дан бөлүнүп келет (`?limit=&page=&focus=`). Документтер 20дан көрсөтүлөт, бирок азырынча баары бир жүктөлөт (папкалардын саны ушуга таянат).
+- [x] Арыздар бөлүмү: солдо тизме, оңдо тандалган арыз (телефондо бири-бирин алмаштырат, ачылган арыз `?request=<id>` дарегинде). Топтор `GET /api/requests?group=` жана `counts` аркылуу, «Мени күтөт» саны менюда да көрүнөт.
 - [x] Кирүү, каттоо жана «Сырсөздү унуттуңузбу?» барактарынын жаңы жылдык көрүнүшү (кар, шапка, карточка): `AuthLayout` → `festive`, `utils/holiday.js`. 20-декабрдан 10-январга чейин өзү күйүп, өзү өчөт.
 
 ## Иштөө тартиби

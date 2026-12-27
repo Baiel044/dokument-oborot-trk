@@ -200,6 +200,37 @@ function applyRequestFilters(requests, query) {
   });
 }
 
+const REQUEST_GROUPS = {
+  [STATUS_DRAFT]: "draft",
+  [STATUS_DIRECTOR_REVIEW]: "review",
+  [STATUS_RETURNED]: "returned",
+  [STATUS_REJECTED]: "rejected",
+};
+
+/** Tab of the request list; everything the director has signed, up to "completed", is one group. */
+function requestGroup(request) {
+  return REQUEST_GROUPS[request.status] || "signed";
+}
+
+function countRequestGroups(requests) {
+  const counts = { all: requests.length, review: 0, signed: 0, returned: 0, draft: 0, rejected: 0 };
+  requests.forEach((request) => {
+    counts[requestGroup(request)] += 1;
+  });
+  return counts;
+}
+
+/** Newest first; the ones waiting for the director start with the closest deadline. */
+function sortRequests(requests, group) {
+  const changedAt = (request) => new Date(request.updatedAt || request.createdAt);
+  return [...requests].sort((a, b) => {
+    if (group === "review" && a.dueDate !== b.dueDate) {
+      return (a.dueDate || "9999").localeCompare(b.dueDate || "9999");
+    }
+    return changedAt(b) - changedAt(a);
+  });
+}
+
 const MAX_PAGE_SIZE = 100;
 
 /**
@@ -330,11 +361,14 @@ module.exports = {
   applyRequestFilters,
   buildRouteStep,
   canViewRequest,
+  countRequestGroups,
   decorateRequest,
   getRequestTargetPath,
   normalizeRequest,
   notifyUsers,
   paginateRequests,
   parseSubmittedStatus,
+  requestGroup,
+  sortRequests,
   upsertOfficialDocument,
 };

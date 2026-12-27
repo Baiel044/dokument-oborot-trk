@@ -1,32 +1,45 @@
+import { ArrowLeft } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { translateRequestType } from "../../utils/localization";
 import { RequestTypeFields, getTypeFields } from "./RequestTypeFields";
-import { RequestTypeOptions } from "./RequestTypeOptions";
+import { RequestTypePicker } from "./RequestTypePicker";
 import { DIRECTOR_REVIEW_STATUS, DOCUMENT_ACCEPT, DRAFT_STATUS } from "./requestUtils";
 
-export function RequestCreateForm({ form, errors, error, catalogs, groupFromProfile, onChange, onSubmit, onCancel, cancelLabel }) {
+export function RequestCreateForm({ form, errors, error, catalogs, groupFromProfile, labels, onChange, onSubmit, onCancel }) {
   const { language, t } = useLanguage();
+
+  if (!form.type) {
+    return (
+      <section className="panel" id="request-create-form">
+        <div className="panel__header">
+          <div>
+            <h3>{labels.newTitle}</h3>
+            <p>{labels.newHint}</p>
+          </div>
+          <button className="ghost-button" type="button" onClick={onCancel}>
+            {labels.cancelEdit}
+          </button>
+        </div>
+        <RequestTypePicker catalogs={catalogs} labels={labels} onPick={(type) => onChange("type", type)} />
+      </section>
+    );
+  }
 
   return (
     <form className="panel" id="request-create-form" onSubmit={onSubmit}>
       <div className="panel__header">
-        <h3>{t("requests.titleTeacher")}</h3>
+        <div>
+          <h3>{translateRequestType(form.type, language)}</h3>
+          <p>{t("requests.titleTeacher")}</p>
+        </div>
+        <button className="ghost-button" type="button" onClick={() => onChange("type", "")}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {labels.changeType}
+        </button>
       </div>
 
       <div className="grid-form">
-        <label>
-          {t("requests.type")}
-          <select
-            className={errors.type ? "input-error" : ""}
-            value={form.type}
-            onChange={(event) => onChange("type", event.target.value)}
-          >
-            <option value="">{t("requests.chooseType")}</option>
-            <RequestTypeOptions types={catalogs.types} groups={catalogs.groups} language={language} />
-          </select>
-          {errors.type ? <span className="field-error-text">{errors.type}</span> : null}
-        </label>
-
-        <label>
+        <label className="grid-form__full">
           {t("requests.documentTitle")}
           <input
             className={errors.documentTitle ? "input-error" : ""}
@@ -94,7 +107,7 @@ export function RequestCreateForm({ form, errors, error, catalogs, groupFromProf
           {t("requests.send")}
         </button>
         <button className="ghost-button" type="button" onClick={onCancel}>
-          {cancelLabel}
+          {labels.cancelEdit}
         </button>
       </div>
     </form>

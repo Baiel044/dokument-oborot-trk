@@ -8,6 +8,8 @@ export const STATUS_TO_HR = "Кадрлар бөлүмүнө жөнөтүлдү"
 export const STATUS_TO_ACCOUNTING = "Бухгалтерияга жөнөтүлдү";
 export const STATUS_RETURNED = "Окутуучуга кайтарылды";
 export const STATUS_REJECTED = "Четке кагылды";
+export const STATUS_SIGNED = "Директор кол койду";
+export const STATUS_COMPLETED = "Аткарылды";
 export const REQUEST_RECIPIENT_FILTERS = ["DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT", "TEACHER"];
 export const DOCUMENT_ACCEPT =
   ".pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -84,6 +86,7 @@ const STATUS_LABELS = {
   returned: { ky: "Кайтарылды", ru: "Возвращено" },
   rejected: { ky: "Четке кагылды", ru: "Отклонено" },
   completed: { ky: "Аткарылды", ru: "Исполнено" },
+  draft: { ky: "Долбоор", ru: "Черновик" },
   pending: { ky: "Күтүүдө", ru: "Ожидание" },
 };
 
@@ -94,12 +97,14 @@ export const STATUS_TONES = {
   completed: "tag--green",
   returned: "tag--red",
   rejected: "tag--red",
+  draft: "",
   pending: "tag--orange",
 };
 
 /** Reads a stored status (Kyrgyz, Russian or English, old or new wording) as one of the keys above. */
 function statusKey(status) {
   const text = String(status || "").toLowerCase();
+  if (text === "долбоор" || text === "черновик" || text === "draft") return "draft";
   if (text.includes("ознаком") || text.includes("тааныш")) return "review";
   if (text.includes("к исполн") || text.includes("execution")) return "execution";
   if (text.includes("кол кой") || text.includes("одоб") || text.includes("approved")) return "approved";
@@ -116,6 +121,29 @@ export function readableStatus(status, language) {
 
 export function statusToneClass(status) {
   return STATUS_TONES[statusKey(status)];
+}
+
+/** First letters of the surname and the name. */
+export function initials(name) {
+  return String(name || "")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase();
+}
+
+/**
+ * Steps of the way (sent, director, department, completed) that are behind and the one it stands at.
+ * Null for a rejected request: its way is over.
+ */
+export function requestProgress(status) {
+  if (status === STATUS_REJECTED) return null;
+  if ([DRAFT_STATUS, STATUS_RETURNED].includes(status)) return { done: 0, current: 0 };
+  if (status === DIRECTOR_REVIEW_STATUS) return { done: 1, current: 1 };
+  if (status === STATUS_SIGNED) return { done: 2, current: -1 };
+  if (status === STATUS_COMPLETED) return { done: 4, current: -1 };
+  return { done: 2, current: 2 };
 }
 
 export function formatShortDate(value) {
