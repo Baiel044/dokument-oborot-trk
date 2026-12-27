@@ -142,6 +142,7 @@ export function AppShell() {
   const [badges, setBadges] = useState({
     unreadMessages: 0,
     unreadNotifications: 0,
+    waitingRequests: 0,
   });
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -160,7 +161,11 @@ export function AppShell() {
       try {
         const data = await api.get("/api/notifications/badges");
         if (isMounted) {
-          setBadges({ unreadMessages: data.unreadMessages, unreadNotifications: data.unreadNotifications });
+          setBadges({
+            unreadMessages: data.unreadMessages,
+            unreadNotifications: data.unreadNotifications,
+            waitingRequests: data.waitingRequests || 0,
+          });
         }
       } catch {
         // The last known numbers stay until the next refresh.
@@ -279,7 +284,7 @@ export function AppShell() {
                 type: shellCopy.requests,
                 title: item.documentTitle || item.type,
                 text: item.reason || item.status,
-                to: "/requests",
+                to: `/requests?request=${encodeURIComponent(item.id)}`,
               }))
           : [];
 
@@ -364,7 +369,11 @@ export function AppShell() {
 
   function renderBadge(path) {
     const count =
-      path === "/messages" ? badges.unreadMessages : path === "/notifications" ? badges.unreadNotifications : 0;
+      {
+        "/messages": badges.unreadMessages,
+        "/notifications": badges.unreadNotifications,
+        "/requests": badges.waitingRequests,
+      }[path] || 0;
     return count > 0 ? <span className="sidebar-link-badge">{count > 99 ? "99+" : count}</span> : null;
   }
 

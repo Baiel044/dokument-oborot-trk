@@ -1,6 +1,7 @@
 const express = require("express");
 const { authenticate } = require("../middleware/auth");
 const { appendAuditLog, readDb, writeDb } = require("../data/store");
+const { STATUS_DIRECTOR_REVIEW, normalizeRequest } = require("../utils/requestWorkflow");
 
 const router = express.Router();
 
@@ -48,7 +49,11 @@ router.get("/", authenticate, (req, res) => {
 // The numbers in the menu; the page asks for them often, so whole lists are not sent.
 router.get("/badges", authenticate, (req, res) => {
   const db = readDb();
+  const signsRequests = ["DIRECTOR", "ADMIN"].includes(req.user.roleCode);
   res.json({
+    waitingRequests: signsRequests
+      ? db.requests.filter((request) => normalizeRequest(request, db.users).status === STATUS_DIRECTOR_REVIEW).length
+      : 0,
     unreadMessages: db.messages.filter((message) => message.receiverId === req.user.id && !message.isRead).length,
     unreadNotifications: db.notifications.filter((item) => item.userId === req.user.id && !item.isRead).length,
   });

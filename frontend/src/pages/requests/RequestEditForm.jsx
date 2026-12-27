@@ -73,7 +73,10 @@ export function RequestEditForm({ item, form, errors, error, catalogs, labels, o
       </label>
       {error ? <p className="form-error request-edit-form__full">{error}</p> : null}
       <div className="inline-actions request-edit-form__full">
-        <button className="primary-button" type="submit">
+        <button className="primary-button" type="submit" name="next" value="send">
+          {labels.saveAndSend}
+        </button>
+        <button className="ghost-button" type="submit">
           {labels.saveEdit}
         </button>
         <button

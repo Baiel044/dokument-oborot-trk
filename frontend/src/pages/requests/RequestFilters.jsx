@@ -3,11 +3,12 @@ import { translateRequestStatus, translateRole } from "../../utils/localization"
 import { RequestTypeOptions } from "./RequestTypeOptions";
 import { REQUEST_RECIPIENT_FILTERS } from "./requestUtils";
 
+/** Less used filters behind the "Filter" button; the search stays above the list. */
 export function RequestFilters({ filters, statuses, catalogs, labels, onChange, onReset }) {
   const { language } = useLanguage();
 
   return (
-    <div className="request-filters">
+    <div className="request-filters" id="request-filters">
       <label>
         {labels.status}
         <select value={filters.status} onChange={(event) => onChange("status", event.target.value)}>
@@ -50,15 +51,6 @@ export function RequestFilters({ filters, statuses, catalogs, labels, onChange, 
           <option value="true">{labels.officialOnly}</option>
           <option value="false">{labels.notOfficial}</option>
         </select>
-      </label>
-
-      <label className="request-filters__search">
-        {labels.query}
-        <input
-          value={filters.query}
-          onChange={(event) => onChange("query", event.target.value)}
-          placeholder={labels.queryPlaceholder}
-        />
       </label>
 
       <label>

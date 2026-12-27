@@ -25,12 +25,15 @@ const {
   applyRequestFilters,
   buildRouteStep,
   canViewRequest,
+  countRequestGroups,
   decorateRequest,
   getRequestTargetPath,
   normalizeRequest,
   notifyUsers,
   paginateRequests,
   parseSubmittedStatus,
+  requestGroup,
+  sortRequests,
   upsertOfficialDocument,
 } = require("../utils/requestWorkflow");
 
@@ -56,8 +59,12 @@ router.get("/", authenticate, (req, res) => {
   }
 
   requests = applyRequestFilters(requests, req.query);
-  requests.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
-  res.json(paginateRequests(requests, req.query));
+  const counts = countRequestGroups(requests);
+  const group = String(req.query.group || "").trim();
+  if (group) {
+    requests = requests.filter((request) => requestGroup(request) === group);
+  }
+  res.json({ ...paginateRequests(sortRequests(requests, group), req.query), counts });
 });
 
 router.post("/", authenticate, uploadDocumentFile("attachment"), (req, res) => {
