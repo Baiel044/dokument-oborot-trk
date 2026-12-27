@@ -329,3 +329,44 @@ test("a teacher's report about several students is edited, signed and issued as 
   assert.equal(signed.status, 200);
   assert.ok(signed.data.request.officialDocument?.filePath);
 });
+
+test("the author sees the official document of their signed request, without the leadership's tasks", async () => {
+  const created = await call("POST", "/api/requests", "teacher", {
+    type: "Кызматтык кат",
+    documentTitle: "Авторго көрүнгөн кат",
+    reason: "Текшерүү",
+    status: REVIEW,
+  });
+  const { id } = created.data.request;
+  const signed = await call("PUT", `/api/requests/${id}/status`, "director", { status: SIGNED, nextRoleCode: "DIRECTOR" });
+  assert.equal(signed.status, 200);
+
+  const find = async (user) =>
+    (await call("GET", "/api/documents", user)).data.documents.find((item) => item.sourceRequestId === id);
+  const document = await find("teacher");
+  assert.equal(document?.category, "statements");
+  assert.equal(await find("hr"), undefined);
+  assert.equal((await call("GET", `/api/documents/${document.id}`, "hr")).status, 403);
+
+  const hrId = store.readDb().users.find((user) => user.username === "hr").id;
+  const assigned = await call("POST", `/api/documents/${document.id}/assign`, "director", {
+    recipientId: hrId,
+    assignmentType: "execution",
+    comment: "Ички тапшырма",
+  });
+  assert.equal(assigned.status, 201);
+
+  // Every answer that carries the document hides the task from the author.
+  const opened = await call("POST", `/api/documents/${document.id}/generate-pdf`, "teacher", {});
+  assert.equal(opened.status, 200);
+  const single = await call("GET", `/api/documents/${document.id}`, "teacher");
+  for (const seen of [await find("teacher"), single.data.document, opened.data.document]) {
+    assert.deepEqual(seen.assignments, []);
+  }
+  assert.equal((await find("hr")).assignments.length, 1);
+  assert.equal((await find("director")).assignments.length, 1);
+
+  // Seeing the document gives no right to change or delete it.
+  assert.equal((await call("DELETE", `/api/documents/${document.id}`, "teacher")).status, 403);
+  assert.equal((await call("PATCH", `/api/documents/${document.id}/status`, "teacher", { status: "completed" })).status, 403);
+});
