@@ -3,13 +3,13 @@ import { translateDocumentCategory } from "../../utils/localization";
 
 const COPY = {
   ky: {
-    title: "Санариптик архив",
+    title: "Папкалар",
     showAll: "Бардык документтер",
     files: { other: "файл" },
     documents: { other: "документ" },
   },
   ru: {
-    title: "Цифровой архив",
+    title: "Папки",
     showAll: "Все документы",
     files: { one: "файл", few: "файла", other: "файлов" },
     documents: { one: "документ", few: "документа", other: "документов" },

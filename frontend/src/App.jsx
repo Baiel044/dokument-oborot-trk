@@ -10,8 +10,7 @@ import { RegisterPage } from "./pages/auth/RegisterPage";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { MessagesPage } from "./pages/messages/MessagesPage";
 import { RequestsPage } from "./pages/requests/RequestsPage";
-import { DocumentsPage } from "./pages/documents/DocumentsPage";
-import { ArchivePage } from "./pages/archive/ArchivePage";
+import { ArchiveRedirect, DocumentsSection } from "./pages/documents/DocumentsSection";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
 import { ProfilePage } from "./pages/profile/ProfilePage";
 import { UsersPage } from "./pages/users/UsersPage";
@@ -60,8 +59,8 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/messages" element={<MessagesPage />} />
           <Route path="/requests" element={<RequestsPage />} />
-          <Route path="/documents" element={<DocumentsPage />} />
-          <Route path="/archive" element={<ArchivePage />} />
+          <Route path="/documents" element={<DocumentsSection />} />
+          <Route path="/archive" element={<ArchiveRedirect />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>

@@ -10,6 +10,7 @@ import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
 import { translateDocumentCategory } from "../../utils/localization";
 import { DocumentDetailsModal } from "./DocumentDetailsModal";
+import { DocumentsTabs } from "./DocumentsTabs";
 import { DocumentFolders } from "./DocumentFolders";
 import { DocumentStatusIcon } from "./DocumentIcons";
 import { DocumentRow } from "./DocumentRow";
@@ -503,6 +504,7 @@ export function DocumentsPage() {
           </button>
         </div>
       </section>
+      <DocumentsTabs active="types" />
 
       {showUploadPanel ? (
         <form className="panel documents-model__form" onSubmit={handleSubmit}>
