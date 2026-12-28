@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "EduFlow TRK",
+  "short_name": "EduFlow TRK",
+  "description": "Таш-Көмүр аймактык колледжинин электрондук документ жүгүртүү системасы",
+  "lang": "ky",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

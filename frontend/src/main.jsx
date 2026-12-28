@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { DialogProvider } from "./context/DialogContext";
 import { ToastProvider } from "./context/ToastContext";
+import "./services/install";
 import "./styles.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(

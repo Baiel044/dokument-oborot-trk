@@ -50,7 +50,7 @@ export function AuthLayout({ children, wide = false, festive = false }) {
       <aside className="auth-aside">
         <div className="auth-aside-brand">
           <span className="sidebar-brand-mark auth-aside-mark">
-            {logoFailed ? "ТРК" : <img src="/logo/college-logo.png" alt="" onError={() => setLogoFailed(true)} />}
+            {logoFailed ? "ТРК" : <img src="/logo/college-logo-256.webp" alt="" onError={() => setLogoFailed(true)} />}
           </span>
           <span className="sidebar-brand-text">
             <span className="sidebar-brand-name">{copy.brand}</span>
