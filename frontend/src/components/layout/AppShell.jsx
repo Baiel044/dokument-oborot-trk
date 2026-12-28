@@ -5,6 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { api, buildAssetUrl } from "../../services/api";
 import { subscribeRealtime } from "../../services/realtime";
 import { translateRole } from "../../utils/localization";
+import { InstallButton } from "./InstallButton";
 import { LanguageSwitcher } from "../ui/LanguageSwitcher";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import {
@@ -393,7 +394,7 @@ export function AppShell() {
             {brandLogoLoadFailed ? (
               "ТРК"
             ) : (
-              <img src="/logo/college-logo.png" alt="" onError={() => setBrandLogoLoadFailed(true)} />
+              <img src="/logo/college-logo-256.webp" alt="" onError={() => setBrandLogoLoadFailed(true)} />
             )}
           </span>
           <span className="sidebar-brand-text">
@@ -440,6 +441,7 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar-footer">
+          <InstallButton onOpen={() => setIsSidebarOpen(false)} />
           <button className="sidebar-link sidebar-logout" onClick={logout} type="button">
             <LogOut size={18} aria-hidden="true" />
             <span className="sidebar-link-label">{shellCopy.logout}</span>

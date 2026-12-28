@@ -1,3 +1,4 @@
+import { openBlob } from "../utils/openBlob";
 import { getStoredLanguage, translate } from "../utils/localization";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -120,9 +121,7 @@ function buildProtectedFilePath(filePath) {
 
 async function openFile(filePath) {
   const blob = await download(buildProtectedFilePath(filePath));
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank", "noopener,noreferrer");
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openBlob(blob, String(filePath).split("/").pop());
 }
 
 export const api = {

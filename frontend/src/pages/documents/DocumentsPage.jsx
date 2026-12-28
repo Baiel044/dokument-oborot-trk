@@ -8,6 +8,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { api } from "../../services/api";
+import { openBlob } from "../../utils/openBlob";
 import { translateDocumentCategory } from "../../utils/localization";
 import { DocumentDetailsModal } from "./DocumentDetailsModal";
 import { DocumentsTabs } from "./DocumentsTabs";
@@ -200,9 +201,7 @@ export function DocumentsPage() {
 
     try {
       const blob = await api.download("/api/documents/letterhead-template/file");
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      openBlob(blob, letterheadTemplate?.fileName);
     } catch (submitError) {
       setError(submitError.message || labels.templateOpenError);
     }
@@ -371,9 +370,7 @@ export function DocumentsPage() {
     try {
       const path = await getCurrentOfficialPdfPath(document);
       const blob = await api.download(path);
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      openBlob(blob, getOfficialPdfDownloadName(document));
     } catch (submitError) {
       setPdfError(submitError.message || labels.pdfLoadError);
     } finally {

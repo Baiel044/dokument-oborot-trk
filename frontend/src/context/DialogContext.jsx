@@ -7,7 +7,7 @@ const CANCEL = { ky: "Жокко чыгаруу", ru: "Отмена" };
 function AskDialog({ request, onClose }) {
   const { language } = useLanguage();
   const dialogRef = useRef(null);
-  const { title, text, confirmLabel, tone, fields = [] } = request;
+  const { title, text, confirmLabel, tone, noCancel, steps = [], fields = [] } = request;
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, field.value || ""])));
 
   useEffect(() => {
@@ -35,6 +35,13 @@ function AskDialog({ request, onClose }) {
       >
         <h2 id="ask-dialog-title">{title}</h2>
         {text ? <p>{text}</p> : null}
+        {steps.length ? (
+          <ol>
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        ) : null}
         {fields.map((field) => {
           const Control = field.multiline ? "textarea" : "input";
           return (
@@ -53,9 +60,11 @@ function AskDialog({ request, onClose }) {
           );
         })}
         <div className="document-confirm-modal__actions">
-          <button className="ghost-button" type="button" onClick={() => onClose(null)}>
-            {CANCEL[language] || CANCEL.ky}
-          </button>
+          {noCancel ? null : (
+            <button className="ghost-button" type="button" onClick={() => onClose(null)}>
+              {CANCEL[language] || CANCEL.ky}
+            </button>
+          )}
           <button className={tone === "danger" ? "danger-button" : "primary-button"} type="submit">
             {confirmLabel}
           </button>
@@ -67,7 +76,7 @@ function AskDialog({ request, onClose }) {
 
 /**
  * Replaces window.prompt and window.confirm. useDialog() gives ask({ title, text, confirmLabel, tone,
- * fields: [{ name, label, value, multiline, password }] }); it resolves to the field values, or to null when cancelled.
+ * steps, noCancel, fields: [{ name, label, value, multiline, password }] }); it resolves to the field values, or to null when cancelled.
  */
 export function DialogProvider({ children }) {
   const [request, setRequest] = useState(null);

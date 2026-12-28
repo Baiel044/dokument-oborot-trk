@@ -2678,6 +2678,15 @@ input[type="radio"] {
   overflow-wrap: anywhere;
 }
 
+.ask-dialog ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  list-style: decimal;
+  padding-left: var(--space-5);
+}
+
 .ask-dialog textarea {
   padding-block: var(--space-2);
   min-height: 96px;
