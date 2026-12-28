@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CheckCircle2, CheckCheck, Clock, FileText, MessageSquare, ShieldCheck, Undo2 } from "lucide-react";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSkeleton } from "../../components/ui/Skeleton";
 import { useLanguage } from "../../context/LanguageContext";
-import { useToast } from "../../context/ToastContext";
 import { api } from "../../services/api";
-import { dayGroup, formatDayLabel, formatTime } from "../../utils/dates";
+import { getLocale } from "../../utils/localization";
 
 const ALLOWED_NOTIFICATION_PATHS = new Set([
   "/",
@@ -20,56 +18,20 @@ const ALLOWED_NOTIFICATION_PATHS = new Set([
   "/admin",
 ]);
 
-const PAGE_SIZE = 30;
-const DAY_GROUPS = ["today", "yesterday", "earlier"];
-
-const LABELS = {
-  ky: {
-    title: "Билдирүүлөр",
-    markAll: "Баарын окулду кылуу",
-    all: "Баары",
-    unread: "Окулбаган",
-    noUnread: "Окулбаган билдирүү жок",
-    noUnreadText: "Баарын окуп чыктыңыз.",
-    isUnread: "Окула элек",
-    unreadable: "Билдирүүнүн тексти окулбайт",
-    showMore: "Дагы көрсөтүү",
-    days: { today: "Бүгүн", yesterday: "Кечээ", earlier: "Мурунку" },
-  },
-  ru: {
-    title: "Уведомления",
-    markAll: "Прочитать все",
-    all: "Все",
-    unread: "Непрочитанные",
-    noUnread: "Непрочитанных уведомлений нет",
-    noUnreadText: "Вы всё прочитали.",
-    isUnread: "Не прочитано",
-    unreadable: "Текст уведомления не читается",
-    showMore: "Показать ещё",
-    days: { today: "Сегодня", yesterday: "Вчера", earlier: "Ранее" },
-  },
+const fallbackNotificationsByLanguage = {
+  ru: [
+    "Новое заявление отправлено директору",
+    "Ваш документ одобрен",
+    "Документ возвращён на доработку",
+    "Пришло новое сообщение",
+  ],
+  ky: [
+    "Жаңы арыз директорго жөнөтүлдү",
+    "Документиңиз бекитилди",
+    "Документ кайра иштеп чыгууга кайтарылды",
+    "Жаңы кабар келди",
+  ],
 };
-
-/** One icon and colour for each kind of notification, so that the kind is seen before the text is read. */
-const KINDS = {
-  message: { Icon: MessageSquare, tone: "blue" },
-  deadline: { Icon: Clock, tone: "orange" },
-  returned: { Icon: Undo2, tone: "red" },
-  done: { Icon: CheckCircle2, tone: "green" },
-  admin: { Icon: ShieldCheck, tone: "purple" },
-  document: { Icon: FileText, tone: "blue" },
-  other: { Icon: Bell, tone: "muted" },
-};
-
-function getKind(title, targetPath) {
-  const text = String(title || "").toLowerCase();
-  if (targetPath.startsWith("/messages")) return "message";
-  if (/мөөнөт|срок/.test(text)) return "deadline";
-  if (/кайтарыл|четке кагыл|возвращ|отклон/.test(text)) return "returned";
-  if (/бекитил|тастыктал|аткарыл|даяр|одобр|исполн/.test(text)) return "done";
-  if (targetPath.startsWith("/admin") || targetPath.startsWith("/users")) return "admin";
-  return /^\/(requests|documents)/.test(targetPath) ? "document" : "other";
-}
 
 function getSafeNotificationTarget(targetPath) {
   const rawTarget = String(targetPath || "");
@@ -89,6 +51,28 @@ function getSafeNotificationTarget(targetPath) {
   }
 }
 
+function formatDate(value) {
+  if (!value) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(getLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function getTone(index, isRead) {
+  if (isRead) {
+    return "muted";
+  }
+
+  return ["blue", "green", "red", "blue"][index % 4];
+}
+
 function isUnreadableText(value) {
   const text = String(value || "").trim();
   const questionMarks = text.match(/\?/g) || [];
@@ -102,142 +86,165 @@ function readableText(value, fallback) {
   return text && !isUnreadableText(text) ? text : fallback;
 }
 
+function NotificationIcon({ tone }) {
+  const isMessage = tone === "blue" || tone === "muted";
+  const isSuccess = tone === "green";
+  const isReturn = tone === "red";
+
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {isMessage ? (
+        <>
+          <path d="M6 5.5h12v9H9l-3 3v-12Z" />
+          <path d="M9 9.5h6" />
+          <path d="M9 12.5h4" />
+        </>
+      ) : null}
+      {isSuccess ? (
+        <>
+          <path d="M7 4.5h8l3 3v12H7v-15Z" />
+          <path d="M15 4.5v4h4" />
+          <path d="m9.5 13 2 2 4-4" />
+        </>
+      ) : null}
+      {isReturn ? (
+        <>
+          <path d="M7 5h10v14H7V5Z" />
+          <path d="M9.5 10.5h5" />
+          <path d="m10.5 15.5 3-3 3 3" />
+        </>
+      ) : null}
+    </svg>
+  );
+}
+
 export function NotificationsPage() {
   const { language, t } = useLanguage();
   const navigate = useNavigate();
-  const toast = useToast();
-  const labels = LABELS[language] || LABELS.ky;
   const [notifications, setNotifications] = useState([]);
   const [loaded, setLoaded] = useState(false);
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  const labels =
+    language === "ru"
+      ? {
+          title: "Уведомления",
+          markAll: "Отметить все как прочитанные",
+          open: "Открыть",
+          read: "Прочитано",
+        }
+      : {
+          title: "Билдирүүлөр",
+          markAll: "Баарын окулду деп белгилөө",
+          open: "Ачуу",
+          read: "Окулду",
+        };
 
   useEffect(() => {
-    loadNotifications().catch((error) => toast.error(error.message));
+    loadNotifications();
+  }, []);
 
-    // A failed refresh keeps the list on the screen.
-    const refresh = () => loadNotifications().catch(() => null);
-    window.addEventListener("app:badges-refresh", refresh);
-    return () => window.removeEventListener("app:badges-refresh", refresh);
+  useEffect(() => {
+    function handleRealtimeRefresh() {
+      loadNotifications();
+    }
+
+    window.addEventListener("app:badges-refresh", handleRealtimeRefresh);
+    return () => window.removeEventListener("app:badges-refresh", handleRealtimeRefresh);
   }, []);
 
   async function loadNotifications() {
     try {
-      setNotifications((await api.get("/api/notifications")).notifications);
+      const data = await api.get("/api/notifications");
+      setNotifications(data.notifications);
     } finally {
       setLoaded(true);
     }
   }
 
+  async function markAsRead(id) {
+    await api.put(`/api/notifications/${id}/read`, {});
+    loadNotifications();
+    window.dispatchEvent(new Event("app:badges-refresh"));
+  }
+
   async function openNotification(notification) {
     const targetPath = getSafeNotificationTarget(notification.targetPath);
-    if (!notification.isRead) {
-      try {
-        await api.put(`/api/notifications/${notification.id}/read`, {});
-        window.dispatchEvent(new Event("app:badges-refresh"));
-      } catch (error) {
-        toast.error(error.message);
+    if (!targetPath) {
+      if (!notification.isRead) {
+        await markAsRead(notification.id);
       }
+      return;
     }
-    if (targetPath) {
-      navigate(targetPath);
+
+    if (!notification.isRead) {
+      await api.put(`/api/notifications/${notification.id}/read`, {});
+      window.dispatchEvent(new Event("app:badges-refresh"));
     }
+
+    navigate(targetPath);
   }
 
   async function markAllAsRead() {
-    try {
-      await api.put("/api/notifications/read-all", {});
-      window.dispatchEvent(new Event("app:badges-refresh"));
-    } catch (error) {
-      toast.error(error.message);
-    }
+    await api.put("/api/notifications/read-all", {});
+    loadNotifications();
+    window.dispatchEvent(new Event("app:badges-refresh"));
   }
 
-  const unread = notifications.filter((item) => !item.isRead);
-  const chosen = unreadOnly ? unread : notifications;
-  const visible = chosen.slice(0, limit);
-
-  function chooseFilter(value) {
-    setUnreadOnly(value);
-    setLimit(PAGE_SIZE);
-  }
+  const unreadCount = notifications.filter((item) => !item.isRead).length;
 
   return (
     <div className="notifications-model">
       <section className="notifications-model__panel">
         <div className="notifications-model__header">
           <h1>{labels.title}</h1>
-          {unread.length ? (
+          {unreadCount ? (
             <button className="ghost-button" type="button" onClick={markAllAsRead}>
-              <CheckCheck size={18} aria-hidden="true" />
               {labels.markAll}
             </button>
           ) : null}
         </div>
 
-        {notifications.length ? (
-          <div className="request-groups">
-            <button type="button" aria-pressed={!unreadOnly} onClick={() => chooseFilter(false)}>
-              {labels.all} <span>{notifications.length}</span>
-            </button>
-            <button type="button" aria-pressed={unreadOnly} onClick={() => chooseFilter(true)}>
-              {labels.unread} <span>{unread.length}</span>
-            </button>
-          </div>
-        ) : null}
-
         {!loaded ? (
           <PageSkeleton variant="list" rows={5} label={t("common.loading")} />
-        ) : visible.length ? (
-          DAY_GROUPS.map((group) => {
-            const items = visible.filter((item) => dayGroup(item.createdAt) === group);
-            return items.length ? (
-              <section className="notifications-model__day" key={group}>
-                <h2>{labels.days[group]}</h2>
-                <div className="notifications-model__list">
-                  {items.map((item) => {
-                    const { Icon, tone } = KINDS[getKind(item.title || item.text, getSafeNotificationTarget(item.targetPath))];
-                    const title = readableText(item.title || item.text, labels.unreadable);
-                    const text = item.text && item.text !== item.title ? readableText(item.text, "") : "";
-                    return (
-                      <button
-                        className={item.isRead ? "notification-card notification-card--read" : "notification-card"}
-                        type="button"
-                        key={item.id}
-                        onClick={() => openNotification(item)}
-                      >
-                        <span className={`notification-card__icon notification-card__icon--${tone}`}>
-                          <Icon size={20} aria-hidden="true" />
-                        </span>
-                        <span className="notification-card__body">
-                          <strong>{title}</strong>
-                          {text ? <small>{text}</small> : null}
-                        </span>
-                        <time dateTime={item.createdAt}>
-                          {group === "earlier" ? `${formatDayLabel(item.createdAt, language)}, ` : ""}
-                          {formatTime(item.createdAt)}
-                        </time>
-                        {!item.isRead ? (
-                          <span className="notification-card__dot" role="img" aria-label={labels.isUnread} />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null;
-          })
-        ) : unreadOnly && notifications.length ? (
-          <EmptyState title={labels.noUnread} text={labels.noUnreadText} />
+        ) : notifications.length ? (
+          <div className="notifications-model__list">
+            {notifications.map((item, index) => {
+              const targetPath = getSafeNotificationTarget(item.targetPath);
+              const tone = getTone(index, item.isRead);
+              const fallbackNotifications =
+                fallbackNotificationsByLanguage[language] || fallbackNotificationsByLanguage.ky;
+              const title = readableText(
+                item.title || item.text,
+                fallbackNotifications[index % fallbackNotifications.length]
+              );
+              const text = item.text && item.text !== item.title ? readableText(item.text, "") : "";
+
+              return (
+                <article
+                  className={item.isRead ? "notification-card notification-card--read" : "notification-card"}
+                  key={item.id}
+                >
+                  <button
+                    className={`notification-card__icon notification-card__icon--${tone}`}
+                    type="button"
+                    onClick={() => (targetPath ? openNotification(item) : markAsRead(item.id))}
+                    aria-label={targetPath ? labels.open : labels.read}
+                  >
+                    <NotificationIcon tone={tone} />
+                  </button>
+                  <button className="notification-card__body" type="button" onClick={() => openNotification(item)}>
+                    <strong>{title}</strong>
+                    {text ? <small>{text}</small> : null}
+                  </button>
+                  <time>{formatDate(item.createdAt)}</time>
+                  {!item.isRead ? <span className="notification-card__dot" /> : null}
+                </article>
+              );
+            })}
+          </div>
         ) : (
           <EmptyState title={t("notifications.noNotifications")} text={t("notifications.noNotificationsText")} />
         )}
-
-        {chosen.length > limit ? (
-          <button className="ghost-button notifications-model__more" type="button" onClick={() => setLimit(limit + PAGE_SIZE)}>
-            {labels.showMore} ({chosen.length - limit})
-          </button>
-        ) : null}
       </section>
     </div>
   );

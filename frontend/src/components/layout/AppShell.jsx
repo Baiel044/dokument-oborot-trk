@@ -190,7 +190,7 @@ export function AppShell() {
   useEffect(() => {
     let refreshTimer;
     const unsubscribe = subscribeRealtime((event) => {
-      const isNews = event.type === "message" && ["notification:new", "chat:message", "chat:read"].includes(event.payload.type);
+      const isNews = event.type === "message" && ["notification:new", "chat:message"].includes(event.payload.type);
       // After a reconnect the page also asks for what arrived while it was offline.
       if (isNews || (event.type === "status" && event.status === "connected")) {
         // One private message sends two events; they lead to a single refresh.

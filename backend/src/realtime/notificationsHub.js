@@ -14,19 +14,7 @@ function onNewNotification(listener) {
   return () => notificationEvents.off("notification:new", listener);
 }
 
-/** Tells the author of messages that they were read. */
-function publishMessagesRead(authorId, readerId) {
-  notificationEvents.emit("messages:read", { authorId, readerId });
-}
-
-function onMessagesRead(listener) {
-  notificationEvents.on("messages:read", listener);
-  return () => notificationEvents.off("messages:read", listener);
-}
-
 module.exports = {
-  onMessagesRead,
   onNewNotification,
-  publishMessagesRead,
   publishNotifications,
 };

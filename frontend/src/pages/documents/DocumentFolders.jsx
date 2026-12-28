@@ -4,11 +4,13 @@ import { translateDocumentCategory } from "../../utils/localization";
 const COPY = {
   ky: {
     title: "Папкалар",
+    showAll: "Бардык документтер",
     files: { other: "файл" },
     documents: { other: "документ" },
   },
   ru: {
     title: "Папки",
+    showAll: "Все документы",
     files: { one: "файл", few: "файла", other: "файлов" },
     documents: { one: "документ", few: "документа", other: "документов" },
   },
@@ -44,7 +46,7 @@ export function FolderIllustration({ hasDocuments }) {
   );
 }
 
-export function DocumentFolders({ folders, total, onOpen }) {
+export function DocumentFolders({ folders, total, onOpen, onShowAll }) {
   const { language } = useLanguage();
   const copy = COPY[language] || COPY.ky;
 
@@ -53,20 +55,17 @@ export function DocumentFolders({ folders, total, onOpen }) {
       <div className="document-folders__header">
         <h2>{copy.title}</h2>
         <span className="tag tag--blue">{formatCount(total, copy.documents, language)}</span>
+        <button className="ghost-button" type="button" onClick={onShowAll}>
+          {copy.showAll}
+        </button>
       </div>
-      <ul className="document-folders__grid document-folders__grid--compact">
+      <ul className="document-folders__grid">
         {folders.map((folder) => (
           <li key={folder.category}>
-            <button
-              className={`document-folder ${folder.count ? "" : "document-folder--empty"}`}
-              type="button"
-              onClick={() => onOpen(folder.category)}
-            >
+            <button className="document-folder" type="button" onClick={() => onOpen(folder.category)}>
               <FolderIllustration hasDocuments={folder.count > 0} />
-              <span className="document-folder__text">
-                <span className="document-folder__name">{translateDocumentCategory(folder.category, language)}</span>
-                <span className="document-folder__count">{formatCount(folder.count, copy.files, language)}</span>
-              </span>
+              <span className="document-folder__name">{translateDocumentCategory(folder.category, language)}</span>
+              <span className="document-folder__count">{formatCount(folder.count, copy.files, language)}</span>
             </button>
           </li>
         ))}
