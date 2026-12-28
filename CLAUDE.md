@@ -37,7 +37,7 @@ backend/
     utils/pdfFonts.js          PDF шрифттери; адегенде долбоордогу PT Sans колдонулат
     utils/*Pdf.js              Расмий PDF, фирмалык бланк, отчёт
   assets/                      Фирмалык бланктын демейки шаблону, fonts/PT_Sans-Web-Regular.ttf (+ OFL.txt)
-  test/*.test.js               `node --test`: store, users, security (жалпысынан 124 тест)
+  test/*.test.js               `node --test`: store, users, security (жалпысынан 128 тест)
 frontend/
   src/
     components/layout/         AppShell (сайдбар + header), AuthLayout (кирүү/каттоо)
@@ -59,7 +59,7 @@ npm run install:all        # backend + frontend көз карандылыкта�
 npm run dev:backend        # http://localhost:4000
 npm run dev:frontend       # http://localhost:5173 (Vite proxy → 4000)
 npm run build              # frontend/dist (backend аны өзү да бере алат)
-npm test                   # backend тесттери (124 тест)
+npm test                   # backend тесттери (128 тест)
 npm run backup             # колго backup (сервер токтоп турганда гана)
 .\start-project.cmd        # Windows'та бир баскыч менен иштетүү
 ```
@@ -190,6 +190,9 @@ Frontend: `VITE_API_URL` (бош болсо, ошол эле origin колдон
 - [x] Арыздар серверден 20дан бөлүнүп келет (`?limit=&page=&focus=`). Документтер 20дан көрсөтүлөт, бирок азырынча баары бир жүктөлөт (папкалардын саны ушуга таянат).
 - [x] Арыздар бөлүмү: солдо тизме, оңдо тандалган арыз (телефондо бири-бирин алмаштырат, ачылган арыз `?request=<id>` дарегинде). Топтор `GET /api/requests?group=` жана `counts` аркылуу, «Мени күтөт» саны менюда да көрүнөт.
 - [x] Админ панели: өтмөктөр `?tab=pending|audit|system`, колдонуучунун формасы `?user=<id>`, түзүү `?new=1`. Сакталбаган өзгөртүүлөр (`drafts`) башка колдонуучуга өткөндө да калат. Администратордо өзүнчө «Колдонуучулар» менюсу жок, `/users` тизмеси кадрлар бөлүмү үчүн гана.
+- [x] Кабарлар: солдо жазышуулар, оңдо ачылган жазышуу (`?partnerId=<id>`, `?chat=global`, `?chat=dept:<бөлүм>`). Топтоо `pages/messages/conversations.js`. Ачылган жазышуу `PUT /api/messages/read-all/from/:partnerId` менен окулат, авторго WebSocket'тен `chat:read` келет.
+- [x] Отчёттор мезгил боюнча: `GET /api/reports/summary?from=&to=` (CSV жана PDF да). Айлар жана директордун жооп берүү мөөнөтү `utils/reportStats.js` ичинде эсептелет.
+- [x] Документтер: кичине папкалар жана «Акыркы документтер» (`DocumentRow compact`). Билдирүүлөр күн боюнча бөлүнгөн, иконка түрүнө жараша (`KINDS`). Профиль өтмөктөрү: `?tab=security|telegram`.
 - [x] Кирүү, каттоо жана «Сырсөздү унуттуңузбу?» барактарынын жаңы жылдык көрүнүшү (кар, шапка, карточка): `AuthLayout` → `festive`, `utils/holiday.js`. 20-декабрдан 10-январга чейин өзү күйүп, өзү өчөт.
 
 ## Иштөө тартиби

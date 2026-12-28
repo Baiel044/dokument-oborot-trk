@@ -117,3 +117,8 @@ export function getAssignmentStatusTone(status) {
   }
   return status === "read" ? "tag--blue" : "tag--orange";
 }
+
+/** A task for review is done once it is read, a task for execution once it is completed. */
+export function isAssignmentOpen(assignment) {
+  return assignment.status !== "completed" && !(assignment.assignmentType === "review" && assignment.status === "read");
+}

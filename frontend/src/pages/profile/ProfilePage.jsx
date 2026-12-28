@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../../context/ToastContext";
@@ -6,14 +7,20 @@ import { api, buildAssetUrl } from "../../services/api";
 import { translateRole, translateUserStatus } from "../../utils/localization";
 import { TelegramPanel } from "./TelegramPanel";
 
+const TABS = ["info", "security", "telegram"];
+
 export function ProfilePage() {
   const { user, setUser } = useAuth();
   const { language, t } = useLanguage();
   const toast = useToast();
+  // The address keeps the open tab, so the browser's back button works.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = TABS.includes(searchParams.get("tab")) ? searchParams.get("tab") : "info";
   const labels =
     language === "ru"
       ? {
-          edit: "Редактировать профиль",
+          tabs: { info: "Данные", security: "Безопасность", telegram: "Telegram" },
+          edit: "Редактировать",
           save: "Сохранить",
           cancel: "Отмена",
           position: "Должность",
@@ -32,7 +39,8 @@ export function ProfilePage() {
           passwordMismatch: "Новые пароли не совпадают.",
         }
       : {
-          edit: "Профилди өзгөртүү",
+          tabs: { info: "Маалымат", security: "Коопсуздук", telegram: "Telegram" },
+          edit: "Өзгөртүү",
           save: "Сактоо",
           cancel: "Жокко чыгаруу",
           position: "Кызматы",
@@ -221,15 +229,6 @@ export function ProfilePage() {
   return (
     <div className="page-stack">
       <section className="panel">
-        <div className="panel__header">
-          <h3>{t("profile.title")}</h3>
-          {!isEditing ? (
-            <button className="ghost-button" onClick={() => setIsEditing(true)}>
-              {labels.edit}
-            </button>
-          ) : null}
-        </div>
-        {feedback.text ? <p className={`form-alert form-alert--${feedback.type}`}>{feedback.text}</p> : null}
         <div className="profile-hero">
           <span className="profile-avatar">
             {avatarSrc ? (
@@ -241,7 +240,6 @@ export function ProfilePage() {
                     setAvatarLoadFailed(true);
                   }
                 }}
-               
               />
             ) : (
               <svg
@@ -262,9 +260,11 @@ export function ProfilePage() {
           </span>
           <div className="profile-hero-text">
             <div>
-              <strong>{avatarLabels.title}</strong>
+              <h2>{user.fullName}</h2>
               <p className="muted-text">
-                {avatarLabels.hint}
+                {[translateRole(user.roleCode || user.roleTitle, language) || user.roleCode, user.position]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
             <div className="inline-actions">
@@ -276,10 +276,12 @@ export function ProfilePage() {
               >
                 {isAvatarUploading ? avatarLabels.uploading : avatarLabels.choose}
               </button>
+              <small className="muted-text">{avatarLabels.hint}</small>
             </div>
             <input
               ref={avatarInputRef}
               type="file"
+              aria-label={avatarLabels.title}
               accept="image/jpeg,image/png,image/webp"
               onChange={uploadAvatar}
               style={{ display: "none" }}
@@ -289,136 +291,164 @@ export function ProfilePage() {
         {avatarFeedback.text ? (
           <p className={`form-alert form-alert--${avatarFeedback.type}`}>{avatarFeedback.text}</p>
         ) : null}
+      </section>
 
-        {isEditing ? (
-          <form className="grid-form" onSubmit={saveProfile}>
+      <nav className="admin-tabs" aria-label={t("profile.title")}>
+        {TABS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={key === tab ? "page" : undefined}
+            onClick={() => setSearchParams(key === "info" ? {} : { tab: key })}
+          >
+            {labels.tabs[key]}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "info" ? (
+        <section className="panel">
+          <div className="panel__header">
+            <h3>{t("profile.title")}</h3>
+            {!isEditing ? (
+              <button className="ghost-button" type="button" onClick={() => setIsEditing(true)}>
+                {labels.edit}
+              </button>
+            ) : null}
+          </div>
+          {feedback.text ? <p className={`form-alert form-alert--${feedback.type}`}>{feedback.text}</p> : null}
+          {isEditing ? (
+            <form className="grid-form" onSubmit={saveProfile}>
+              <label>
+                {t("profile.fullName")}
+                <input value={draft.fullName} onChange={(event) => updateDraft("fullName", event.target.value)} />
+              </label>
+              <label>
+                {t("profile.email")}
+                <input
+                  type="email"
+                  value={draft.email}
+                  onChange={(event) => updateDraft("email", event.target.value)}
+                />
+              </label>
+              <label>
+                {t("profile.phone")}
+                <input value={draft.phone} onChange={(event) => updateDraft("phone", event.target.value)} />
+              </label>
+              <label>
+                {labels.position}
+                <input value={draft.position} onChange={(event) => updateDraft("position", event.target.value)} />
+              </label>
+              <label>
+                {labels.curatorGroup}
+                <input
+                  value={draft.curatorGroup}
+                  maxLength={60}
+                  placeholder={labels.curatorGroupPlaceholder}
+                  onChange={(event) => updateDraft("curatorGroup", event.target.value)}
+                />
+              </label>
+              <div className="inline-actions grid-form__full">
+                <button className="primary-button" type="submit">
+                  {labels.save}
+                </button>
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => {
+                    setIsEditing(false);
+                    setFeedback({ type: "", text: "" });
+                  }}
+                >
+                  {labels.cancel}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="detail-grid">
+              <div>
+                <span>{t("profile.fullName")}</span>
+                <strong>{user.fullName}</strong>
+              </div>
+              <div>
+                <span>{t("profile.email")}</span>
+                <strong>{user.email}</strong>
+              </div>
+              <div>
+                <span>{t("profile.phone")}</span>
+                <strong>{user.phone || "—"}</strong>
+              </div>
+              <div>
+                <span>{t("profile.username")}</span>
+                <strong>{user.username}</strong>
+              </div>
+              <div>
+                <span>{labels.position}</span>
+                <strong>{user.position || "—"}</strong>
+              </div>
+              <div>
+                <span>{labels.curatorGroup}</span>
+                <strong>{user.curatorGroup || "—"}</strong>
+              </div>
+              <div>
+                <span>{t("profile.role")}</span>
+                <strong>{translateRole(user.roleCode || user.roleTitle, language) || user.roleCode}</strong>
+              </div>
+              <div>
+                <span>{t("profile.status")}</span>
+                <strong>{translateUserStatus(user.status, language)}</strong>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {tab === "security" ? (
+        <section className="panel">
+          <div className="panel__header">
+            <div>
+              <h3>{labels.securityTitle}</h3>
+              <p className="muted-text">{labels.passwordHint}</p>
+            </div>
+          </div>
+          {passwordFeedback.text ? (
+            <p className={`form-alert form-alert--${passwordFeedback.type}`}>{passwordFeedback.text}</p>
+          ) : null}
+          <form className="grid-form" onSubmit={changePassword}>
             <label>
-              {t("profile.fullName")}
-              <input value={draft.fullName} onChange={(event) => updateDraft("fullName", event.target.value)} />
-            </label>
-            <label>
-              {t("profile.email")}
+              {labels.currentPassword}
               <input
-                type="email"
-                value={draft.email}
-                onChange={(event) => updateDraft("email", event.target.value)}
+                type="password"
+                value={passwordDraft.currentPassword}
+                onChange={(event) => updatePasswordDraft("currentPassword", event.target.value)}
               />
             </label>
             <label>
-              {t("profile.phone")}
-              <input value={draft.phone} onChange={(event) => updateDraft("phone", event.target.value)} />
-            </label>
-            <label>
-              {labels.position}
-              <input value={draft.position} onChange={(event) => updateDraft("position", event.target.value)} />
-            </label>
-            <label>
-              {labels.curatorGroup}
+              {labels.newPassword}
               <input
-                value={draft.curatorGroup}
-                maxLength={60}
-                placeholder={labels.curatorGroupPlaceholder}
-                onChange={(event) => updateDraft("curatorGroup", event.target.value)}
+                type="password"
+                value={passwordDraft.newPassword}
+                onChange={(event) => updatePasswordDraft("newPassword", event.target.value)}
+              />
+            </label>
+            <label>
+              {labels.confirmPassword}
+              <input
+                type="password"
+                value={passwordDraft.confirmPassword}
+                onChange={(event) => updatePasswordDraft("confirmPassword", event.target.value)}
               />
             </label>
             <div className="inline-actions grid-form__full">
               <button className="primary-button" type="submit">
-                {labels.save}
-              </button>
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={() => {
-                  setIsEditing(false);
-                  setFeedback({ type: "", text: "" });
-                }}
-              >
-                {labels.cancel}
+                {labels.changePassword}
               </button>
             </div>
           </form>
-        ) : (
-          <div className="detail-grid">
-            <div>
-              <span>{t("profile.fullName")}</span>
-              <strong>{user.fullName}</strong>
-            </div>
-            <div>
-              <span>{t("profile.email")}</span>
-              <strong>{user.email}</strong>
-            </div>
-            <div>
-              <span>{t("profile.phone")}</span>
-              <strong>{user.phone}</strong>
-            </div>
-            <div>
-              <span>{t("profile.username")}</span>
-              <strong>{user.username}</strong>
-            </div>
-            <div>
-              <span>{labels.position}</span>
-              <strong>{user.position || "—"}</strong>
-            </div>
-            <div>
-              <span>{labels.curatorGroup}</span>
-              <strong>{user.curatorGroup || "—"}</strong>
-            </div>
-            <div>
-              <span>{t("profile.role")}</span>
-              <strong>{translateRole(user.roleCode || user.roleTitle, language) || user.roleCode}</strong>
-            </div>
-            <div>
-              <span>{t("profile.status")}</span>
-              <strong>{translateUserStatus(user.status, language)}</strong>
-            </div>
-          </div>
-        )}
-      </section>
+        </section>
+      ) : null}
 
-      <section className="panel">
-        <div className="panel__header">
-          <div>
-            <h3>{labels.securityTitle}</h3>
-            <p className="muted-text">{labels.passwordHint}</p>
-          </div>
-        </div>
-        {passwordFeedback.text ? (
-          <p className={`form-alert form-alert--${passwordFeedback.type}`}>{passwordFeedback.text}</p>
-        ) : null}
-        <form className="grid-form" onSubmit={changePassword}>
-          <label>
-            {labels.currentPassword}
-            <input
-              type="password"
-              value={passwordDraft.currentPassword}
-              onChange={(event) => updatePasswordDraft("currentPassword", event.target.value)}
-            />
-          </label>
-          <label>
-            {labels.newPassword}
-            <input
-              type="password"
-              value={passwordDraft.newPassword}
-              onChange={(event) => updatePasswordDraft("newPassword", event.target.value)}
-            />
-          </label>
-          <label>
-            {labels.confirmPassword}
-            <input
-              type="password"
-              value={passwordDraft.confirmPassword}
-              onChange={(event) => updatePasswordDraft("confirmPassword", event.target.value)}
-            />
-          </label>
-          <div className="inline-actions grid-form__full">
-            <button className="primary-button" type="submit">
-              {labels.changePassword}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <TelegramPanel />
+      {tab === "telegram" ? <TelegramPanel /> : null}
     </div>
   );
 }
