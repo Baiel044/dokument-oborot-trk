@@ -1,299 +1,464 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCheck, MessageSquarePlus, X } from "lucide-react";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { PageSkeleton } from "../../components/ui/Skeleton";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
-import { useToast } from "../../context/ToastContext";
 import { api } from "../../services/api";
 import { sendRealtime, subscribeRealtime } from "../../services/realtime";
-import { translateDepartment, translateRole } from "../../utils/localization";
-import { ChatList } from "./ChatList";
-import { ChatView } from "./ChatView";
-import { GLOBAL_CHAT, buildConversations, chatDepartmentId, departmentChat } from "./conversations";
-import { MESSAGE_LABELS } from "./messageLabels";
+import { getLocale, translateDepartment } from "../../utils/localization";
 
 // A fallback only: the WebSocket reports new messages at once.
 const MESSAGES_REFRESH_MS = 60_000;
 
-/** Conversations on the left, the open one on the right; a phone shows one of them at a time. */
+const initialForm = {
+  chatScope: "global",
+  receiverId: "",
+  departmentId: "",
+  subject: "",
+  text: "",
+};
+
+function isUnreadableText(value) {
+  const text = String(value || "").trim();
+  const questionMarks = text.match(/\?/g) || [];
+  const readablePart = text.replace(/[?\s.,:;!"'()\-–—>«»/\\]+/g, "");
+  return questionMarks.length >= 3 && !readablePart;
+}
+
+function readableText(value, fallback) {
+  return isUnreadableText(value) ? fallback : value;
+}
+
+function getLatestMessages(messages, limit = 2) {
+  return [...messages]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .slice(0, limit);
+}
+
 export function MessagesPage() {
   const { user } = useAuth();
   const { language, t } = useLanguage();
-  const toast = useToast();
-  const labels = MESSAGE_LABELS[language] || MESSAGE_LABELS.ky;
-  const [searchParams, setSearchParams] = useSearchParams();
-  // Notifications link to ?partnerId=, the common chat and the departments use ?chat=.
-  const openKey = searchParams.get("partnerId") || searchParams.get("chat") || "";
-  const [messages, setMessages] = useState(null);
-  const [users, setUsers] = useState(null);
+  const [searchParams] = useSearchParams();
+  const targetPartnerId = searchParams.get("partnerId") || "";
+  const labels =
+    language === "ru"
+      ? {
+          all: "Все",
+          inbox: "Входящие",
+          sent: "Исходящие",
+          unreadOnly: "Только непрочитанные",
+          markAll: "Прочитать все входящие",
+          search: "Поиск в переписке",
+          searchPlaceholder: "Тема или текст сообщения",
+          departmentMessage: "Сообщение отделу",
+          directMessage: "Личное сообщение",
+          global: "Общий чат",
+          globalMessage: "Общий чат",
+          chatMode: "Тип чата",
+          privateChat: "Личный чат",
+          departmentChat: "Отдел",
+          realtimeConnected: "Онлайн",
+          realtimeConnecting: "Подключение",
+          realtimeOffline: "Офлайн",
+          wsUnavailable: "WebSocket недоступен, сообщение отправлено через обычный API.",
+          readAt: "Прочитано",
+          conversation: "Диалог",
+          allConversations: "Все переписки",
+          showAll: "Показать все",
+          unreadableSubject: "Тема недоступна",
+          unreadableText: "Текст сообщения недоступен",
+        }
+      : {
+          all: "Бардыгы",
+          inbox: "Киргендер",
+          sent: "Жөнөтүлгөндөр",
+          unreadOnly: "Окулбагандар гана",
+          markAll: "Бардык киргендерди окулду кылуу",
+          search: "Жазышуудан издөө",
+          searchPlaceholder: "Кабар темасы же тексти",
+          departmentMessage: "Бөлүмгө кабар",
+          directMessage: "Жеке кабар",
+          global: "Жалпы чат",
+          globalMessage: "Жалпы чат",
+          chatMode: "Чат түрү",
+          privateChat: "Жеке чат",
+          departmentChat: "Бөлүм",
+          realtimeConnected: "Онлайн",
+          realtimeConnecting: "Туташууда",
+          realtimeOffline: "Офлайн",
+          wsUnavailable: "WebSocket жеткиликтүү эмес, кабар кадимки API аркылуу жөнөтүлдү.",
+          readAt: "Окулган",
+          conversation: "Диалог",
+          allConversations: "Бардык жазышуулар",
+          showAll: "Бардыгын көрүү",
+          unreadableSubject: "Тема жеткиликтүү эмес",
+          unreadableText: "Кабар тексти жеткиликтүү эмес",
+        };
+  const [messages, setMessages] = useState([]);
+  const [users, setUsers] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [query, setQuery] = useState("");
-  const [isPicking, setIsPicking] = useState(false);
-  const [drafts, setDrafts] = useState({});
-  const [sending, setSending] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [filters, setFilters] = useState({
+    scope: "all",
+    query: "",
+    unreadOnly: false,
+    partnerId: targetPartnerId,
+  });
   const [error, setError] = useState("");
+  const [showAllMessages, setShowAllMessages] = useState(false);
   const [socketStatus, setSocketStatus] = useState("connecting");
-  const lastGlobalText = useRef("");
 
+  // New messages refresh the page through the "app:badges-refresh" event of the shell.
   useEffect(
     () =>
       subscribeRealtime((event) => {
         if (event.type === "status") {
           setSocketStatus(event.status);
         } else if (event.payload.type === "chat:error") {
-          // The common chat answers later than the field was cleared: the text comes back to it.
           setError(event.payload.message);
-          setDrafts((current) =>
-            current[GLOBAL_CHAT] ? current : { ...current, [GLOBAL_CHAT]: lastGlobalText.current }
-          );
         }
       }),
     []
   );
 
-  // New messages arrive through the "app:badges-refresh" event of the shell.
   useEffect(() => {
-    loadMessages();
-    api.get("/api/users/directory").then((data) => setUsers(data.users || [])).catch(() => null);
-    api.get("/api/meta/catalogs").then((data) => setDepartments(data.departments || [])).catch(() => null);
+    setShowAllMessages(false);
+    loadPage();
 
-    const timer = window.setInterval(loadMessages, MESSAGES_REFRESH_MS);
-    window.addEventListener("focus", loadMessages);
-    window.addEventListener("app:badges-refresh", loadMessages);
+    const intervalId = window.setInterval(() => {
+      loadPage();
+    }, MESSAGES_REFRESH_MS);
+
+    function handleRefresh() {
+      loadPage();
+    }
+
+    window.addEventListener("focus", handleRefresh);
+    window.addEventListener("app:badges-refresh", handleRefresh);
+
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", loadMessages);
-      window.removeEventListener("app:badges-refresh", loadMessages);
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleRefresh);
+      window.removeEventListener("app:badges-refresh", handleRefresh);
     };
-  }, []);
+  }, [filters.scope, filters.query, filters.unreadOnly, filters.partnerId]);
 
-  async function loadMessages() {
-    try {
-      setMessages((await api.get("/api/messages")).messages);
-    } catch (loadError) {
-      // A failed refresh keeps the messages on the screen, the next one follows soon.
-      setMessages((current) => {
-        if (!current) setError(loadError.message);
-        return current || [];
-      });
-    }
-  }
-
-  const conversations = useMemo(() => buildConversations(messages || [], user.id), [messages, user.id]);
-
-  function describeChat(key, conversation) {
-    const base = { key, messages: [], unread: 0, ...conversation };
-    if (key === GLOBAL_CHAT) {
-      return { ...base, kind: "global", title: labels.global, hint: labels.globalHint, canWrite: true };
-    }
-    const departmentId = chatDepartmentId(key);
-    if (departmentId) {
-      return {
-        ...base,
-        kind: "department",
-        title: translateDepartment(departmentId, language),
-        hint: labels.departmentHint,
-        canWrite: true,
-      };
-    }
-    const person = users?.find((item) => item.id === key);
-    return {
-      ...base,
-      kind: "person",
-      title: person?.fullName || base.partnerName || labels.unknown,
-      avatar: person?.avatar,
-      hint: person
-        ? [translateRole(person.roleTitle, language), translateDepartment(person.departmentTitle, language)]
-            .filter(Boolean)
-            .filter((part, index, parts) => parts.indexOf(part) === index)
-            .join(" · ")
-        : "",
-      // Until the staff list arrives nobody is taken for a blocked employee.
-      canWrite: !users || Boolean(person),
-    };
-  }
-
-  const chats = conversations.map((conversation) => describeChat(conversation.key, conversation));
-  if (!chats.some((chat) => chat.key === GLOBAL_CHAT)) {
-    chats.push(describeChat(GLOBAL_CHAT));
-  }
-  const openChat = openKey ? chats.find((chat) => chat.key === openKey) || describeChat(openKey) : null;
-  const totalUnread = chats.reduce((total, chat) => total + chat.unread, 0);
-
-  // An open conversation is read, also when a new message comes into it.
-  const openUnread = openChat?.kind === "person" ? openChat.unread : 0;
   useEffect(() => {
-    if (!openUnread) return undefined;
+    if (targetPartnerId) {
+      setFilters((current) => ({ ...current, partnerId: targetPartnerId, scope: "all" }));
+      setForm((current) => ({ ...current, chatScope: "direct", receiverId: targetPartnerId, departmentId: "" }));
+    }
+  }, [targetPartnerId]);
 
-    function readOpenChat() {
-      if (document.visibilityState !== "visible") return;
-      api
-        .put(`/api/messages/read-all/from/${encodeURIComponent(openKey)}`, {})
-        .then(() => window.dispatchEvent(new Event("app:badges-refresh")))
-        .catch(() => null);
+  async function loadPage() {
+    const params = new URLSearchParams();
+    params.set("scope", filters.scope);
+    if (filters.query.trim()) {
+      params.set("q", filters.query.trim());
+    }
+    if (filters.unreadOnly) {
+      params.set("unread", "true");
+    }
+    if (filters.partnerId) {
+      params.set("partnerId", filters.partnerId);
     }
 
-    readOpenChat();
-    document.addEventListener("visibilitychange", readOpenChat);
-    return () => document.removeEventListener("visibilitychange", readOpenChat);
-  }, [openKey, openUnread]);
+    const [messagesData, usersData, catalogs] = await Promise.all([
+      api.get(`/api/messages?${params.toString()}`),
+      api.get("/api/users/directory"),
+      api.get("/api/meta/catalogs"),
+    ]).catch(async () => {
+      const fallbackMessages = await api.get(`/api/messages?${params.toString()}`);
+      const fallbackCatalogs = await api.get("/api/meta/catalogs");
+      return [fallbackMessages, { users: [] }, fallbackCatalogs];
+    });
 
-  const search = query.trim().toLowerCase();
-  const matches = (value) => String(value || "").toLowerCase().includes(search);
-  const contactSections = [
-    {
-      title: labels.departments,
-      items: departments.map((department) => describeChat(departmentChat(department.id))).filter((chat) => matches(chat.title)),
-    },
-    {
-      title: labels.people,
-      items: (users || [])
-        .filter((item) => item.id !== user.id)
-        .map((item) => describeChat(item.id))
-        .filter((chat) => matches(chat.title))
-        .sort((a, b) => a.title.localeCompare(b.title)),
-    },
-  ];
-  const foundChats = chats.filter(
-    (chat) => matches(chat.title) || chat.messages.some((message) => matches(message.text) || matches(message.subject))
-  );
-  const foundKeys = new Set(foundChats.map((chat) => chat.key));
-  const sections = isPicking
-    ? contactSections
-    : search
-      ? [
-          { title: labels.conversations, items: foundChats },
-          ...contactSections.map((section) => ({
-            ...section,
-            items: section.items.filter((chat) => !foundKeys.has(chat.key)),
-          })),
-        ]
-      : [{ title: labels.conversations, items: chats }];
-
-  function showChat(key) {
-    setError("");
-    setQuery("");
-    setIsPicking(false);
-    if (!key) {
-      setSearchParams({});
-    } else {
-      setSearchParams(key === GLOBAL_CHAT || chatDepartmentId(key) ? { chat: key } : { partnerId: key });
-    }
+    setMessages(messagesData.messages);
+    setUsers(usersData.users || []);
+    setDepartments(catalogs.departments || []);
   }
 
-  async function sendMessage() {
-    const { key, kind } = openChat;
-    const text = (drafts[key] || "").trim();
-    if (!text || sending) return;
-
-    const setDraft = (value) => setDrafts((current) => ({ ...current, [key]: value }));
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
-    setSending(true);
+
     try {
-      // Only the socket shows a message of the common chat to everybody at once.
-      if (kind === "global" && sendRealtime({ type: "chat:send", chatScope: "global", text })) {
-        lastGlobalText.current = text;
-        setDraft("");
-        return;
+      const basePayload = {
+        type: "chat:send",
+        subject: form.subject,
+        text: form.text,
+      };
+
+      if (form.chatScope === "global") {
+        const payload = { ...basePayload, chatScope: "global" };
+        if (!sendRealtime(payload)) {
+          await api.post("/api/messages", payload);
+          setError(labels.wsUnavailable);
+        }
+        setFilters((current) => ({ ...current, scope: "global", partnerId: "" }));
+      } else if (form.chatScope === "direct") {
+        if (!form.receiverId) {
+          throw new Error(t("common.chooseEmployee"));
+        }
+        const payload = { ...basePayload, chatScope: "direct", receiverId: form.receiverId };
+        if (!sendRealtime(payload)) {
+          await api.post("/api/messages", payload);
+          setError(labels.wsUnavailable);
+        }
+        setFilters((current) => ({ ...current, partnerId: form.receiverId, scope: "all" }));
+      } else {
+        await api.post("/api/messages", {
+          subject: form.subject,
+          text: form.text,
+          departmentId: form.departmentId || undefined,
+        });
       }
-      await api.post(
-        "/api/messages",
-        kind === "global"
-          ? { chatScope: "global", text }
-          : kind === "department"
-            ? { departmentId: chatDepartmentId(key), text }
-            : { receiverId: key, text }
-      );
-      setDraft("");
-      await loadMessages();
-    } catch (sendError) {
-      setError(sendError.message);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function markAllAsRead() {
-    try {
-      await api.put("/api/messages/read-all/inbox", {});
+      setForm({ ...initialForm, chatScope: form.chatScope, receiverId: form.chatScope === "direct" ? form.receiverId : "" });
+      loadPage();
       window.dispatchEvent(new Event("app:badges-refresh"));
-    } catch (readError) {
-      toast.error(readError.message);
+    } catch (submitError) {
+      setError(submitError.message);
     }
   }
 
-  const statusLabel =
-    socketStatus === "connected" ? labels.online : socketStatus === "connecting" ? labels.connecting : labels.offline;
+  async function markAsRead(id) {
+    await api.put(`/api/messages/${id}/read`, {});
+    await loadPage();
+    window.dispatchEvent(new Event("app:badges-refresh"));
+  }
+
+  async function markAllInboxAsRead() {
+    await api.put("/api/messages/read-all/inbox", {});
+    await loadPage();
+    window.dispatchEvent(new Event("app:badges-refresh"));
+  }
+
+  const unreadCount = messages.filter((item) => item.receiverId === user.id && !item.isRead).length;
+  const visibleMessages = showAllMessages ? messages : getLatestMessages(messages, 2);
+  const socketStatusLabel =
+    socketStatus === "connected"
+      ? labels.realtimeConnected
+      : socketStatus === "connecting"
+        ? labels.realtimeConnecting
+        : labels.realtimeOffline;
 
   return (
-    <div className={`page-stack requests-page chat-page ${openChat ? "is-chat-open" : ""}`}>
-      <div className="requests-toolbar chat-page__toolbar">
-        <h2>{labels.title}</h2>
-        <span className={`realtime-pill realtime-pill--${socketStatus}`}>{statusLabel}</span>
-        <button
-          className={isPicking ? "ghost-button" : "primary-button"}
-          type="button"
-          onClick={() => {
-            setQuery("");
-            setIsPicking((value) => !value);
-          }}
-        >
-          {isPicking ? <X size={18} aria-hidden="true" /> : <MessageSquarePlus size={18} aria-hidden="true" />}
-          {isPicking ? labels.cancel : labels.newMessage}
-        </button>
-      </div>
-
-      <div className="chat-split">
-        <section className="panel chat-list" aria-label={labels.conversations}>
-          <div className="chat-list__search requests-toolbar__search">
-            <input
-              type="search"
-              value={query}
-              placeholder={labels.search}
-              aria-label={labels.search}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {totalUnread && !isPicking ? (
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={markAllAsRead}
-                aria-label={labels.markAll}
-                title={labels.markAll}
+    <div className="page-stack">
+      <section className="panel-grid">
+        <form className="panel" onSubmit={handleSubmit}>
+          <div className="panel__header">
+            <h3>{t("messages.compose")}</h3>
+            <span className={`realtime-pill realtime-pill--${socketStatus}`}>{socketStatusLabel}</span>
+          </div>
+          <div className="grid-form">
+            <label className="grid-form__full">
+              {labels.chatMode}
+              <select
+                value={form.chatScope}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    chatScope: event.target.value,
+                    receiverId: "",
+                    departmentId: "",
+                  })
+                }
               >
-                <CheckCheck size={18} aria-hidden="true" />
+                <option value="global">{labels.global}</option>
+                <option value="direct">{labels.privateChat}</option>
+                <option value="department">{labels.departmentChat}</option>
+              </select>
+            </label>
+            {form.chatScope === "direct" ? (
+            <label>
+              {t("messages.receiver")}
+              <select
+                value={form.receiverId}
+                onChange={(event) => setForm({ ...form, receiverId: event.target.value, departmentId: "" })}
+              >
+                <option value="">{t("common.chooseEmployee")}</option>
+                {users.map((directoryUser) => (
+                  <option key={directoryUser.id} value={directoryUser.id}>
+                    {directoryUser.fullName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            ) : null}
+            {form.chatScope === "department" ? (
+            <label>
+              {t("messages.orDepartment")}
+              <select
+                value={form.departmentId}
+                onChange={(event) => setForm({ ...form, departmentId: event.target.value, receiverId: "" })}
+              >
+                <option value="">{t("common.chooseDepartment")}</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {translateDepartment(department.id || department.title, language)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            ) : null}
+            <label>
+              {t("messages.subject")}
+              <input
+                value={form.subject}
+                placeholder={t("messages.subjectPlaceholder")}
+                onChange={(event) => setForm({ ...form, subject: event.target.value })}
+              />
+            </label>
+            <label className="grid-form__full">
+              {t("messages.text")}
+              <textarea
+                value={form.text}
+                placeholder={t("messages.textPlaceholder")}
+                onChange={(event) => setForm({ ...form, text: event.target.value })}
+              />
+            </label>
+          </div>
+          {error ? <p className="form-error">{error}</p> : null}
+          <button className="primary-button" type="submit">
+            {t("messages.send")}
+          </button>
+        </form>
+
+        <section className="panel">
+          <div className="panel__header panel__header--with-badge">
+            <div>
+              <h3>{t("messages.history")}</h3>
+              <p className="muted-text">
+                {t("messages.unread")}: {unreadCount}
+              </p>
+            </div>
+            {unreadCount ? (
+              <button className="ghost-button" onClick={markAllInboxAsRead}>
+                {labels.markAll}
+              </button>
+            ) : null}
+            {messages.length > 2 && !showAllMessages ? (
+              <button className="ghost-button" type="button" onClick={() => setShowAllMessages(true)}>
+                {labels.showAll}
               </button>
             ) : null}
           </div>
-          <div className="chat-list__scroll">
-            {messages ? (
-              <ChatList sections={sections} openKey={openKey} language={language} labels={labels} onOpen={showChat} />
-            ) : (
-              <PageSkeleton variant="list" rows={5} label={t("common.loading")} />
-            )}
-          </div>
-        </section>
 
-        {openChat && messages ? (
-          <ChatView
-            chat={openChat}
-            draft={drafts[openChat.key] || ""}
-            sending={sending}
-            error={error}
-            language={language}
-            labels={labels}
-            onDraft={(value) => setDrafts((current) => ({ ...current, [openChat.key]: value }))}
-            onSend={sendMessage}
-            onBack={() => showChat("")}
-          />
-        ) : (
-          <section className="panel chat-view chat-view--empty">
-            <EmptyState title={labels.choose} text={error || labels.chooseText} />
-          </section>
-        )}
-      </div>
+          <div className="message-filters">
+            <div className="segmented-control">
+              {[
+                ["all", labels.all],
+                ["global", labels.global],
+                ["inbox", labels.inbox],
+                ["sent", labels.sent],
+              ].map(([scope, label]) => (
+                <button
+                  className={filters.scope === scope ? "segmented-control__item segmented-control__item--active" : "segmented-control__item"}
+                  key={scope}
+                  type="button"
+                  onClick={() =>
+                    setFilters((current) => ({ ...current, scope, partnerId: scope === "global" ? "" : current.partnerId }))
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="checkbox-line message-filters__unread">
+              <input
+                type="checkbox"
+                checked={filters.unreadOnly}
+                onChange={(event) => setFilters((current) => ({ ...current, unreadOnly: event.target.checked }))}
+              />
+              {labels.unreadOnly}
+            </label>
+            <label className="message-filters__conversation">
+              {labels.conversation}
+              <select
+                value={filters.partnerId}
+                onChange={(event) => setFilters((current) => ({ ...current, partnerId: event.target.value, scope: "all" }))}
+              >
+                <option value="">{labels.allConversations}</option>
+                {users.map((directoryUser) => (
+                  <option key={directoryUser.id} value={directoryUser.id}>
+                    {directoryUser.fullName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="message-filters__search">
+              {labels.search}
+              <input
+                value={filters.query}
+                placeholder={labels.searchPlaceholder}
+                onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))}
+              />
+            </label>
+          </div>
+
+          {messages.length ? (
+            visibleMessages.map((item) => {
+              const isGlobal = item.audienceType === "global";
+              const isIncoming = item.receiverId === user.id;
+              const isUnreadIncoming = isIncoming && !item.isRead;
+              const subject = readableText(item.subject, labels.unreadableSubject);
+              const text = readableText(item.text, labels.unreadableText);
+
+              return (
+                <div
+                  className={`message-row ${
+                    targetPartnerId && [item.senderId, item.receiverId].includes(targetPartnerId) ? "row-highlight" : ""
+                  }`}
+                  key={item.id}
+                >
+                  <div className="message-row__content">
+                    <div className="message-row__meta">
+                      <strong>{subject}</strong>
+                      <span>
+                        {item.senderName} →{" "}
+                        {item.audienceType === "department" && item.departmentTitle
+                          ? `${item.departmentTitle} (${item.receiverName})`
+                          : item.receiverName}
+                      </span>
+                    </div>
+                    <span
+                      className={`tag ${isGlobal ? "tag--green" : item.audienceType === "department" ? "tag--orange" : ""}`}
+                    >
+                      {isGlobal
+                        ? labels.globalMessage
+                        : item.audienceType === "department"
+                          ? labels.departmentMessage
+                          : labels.directMessage}
+                    </span>
+                    <p>{text}</p>
+                    {item.readAt ? (
+                      <p className="muted-text">
+                        {labels.readAt}: {new Date(item.readAt).toLocaleString(getLocale())}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="message-row__actions">
+                    {isGlobal ? (
+                      <span className="tag tag--green">{labels.globalMessage}</span>
+                    ) : isUnreadIncoming ? (
+                      <button className="ghost-button" onClick={() => markAsRead(item.id)}>
+                        {t("messages.markRead")}
+                      </button>
+                    ) : isIncoming ? (
+                      <span className="tag tag--green">{t("common.read")}</span>
+                    ) : (
+                      <span className="tag">{t("common.sent")}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <EmptyState title={t("messages.noMessages")} text={t("messages.noMessagesText")} />
+          )}
+        </section>
+      </section>
     </div>
   );
 }

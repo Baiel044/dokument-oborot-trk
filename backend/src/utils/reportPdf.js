@@ -2,7 +2,6 @@ const fs = require("fs");
 const path = require("path");
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fontkit = require("@pdf-lib/fontkit");
-const { formatDueDate } = require("./deadlines");
 const { getPdfFontCandidates } = require("./pdfFonts");
 
 function transliterate(text) {
@@ -162,10 +161,6 @@ async function buildSummaryPdf({ summary, generatedBy }) {
   drawText(page, font, toPdfText, `Сформировал: ${generatedBy?.fullName || "Пользователь системы"}`, 54, cursor.y, 10);
   cursor.y -= 16;
   drawText(page, font, toPdfText, `Дата формирования: ${generatedAt.toLocaleString("ru-RU")}`, 54, cursor.y, 10);
-  cursor.y -= 16;
-  const { from, to } = summary.range;
-  const period = from || to ? `${formatDueDate(from) || "…"} – ${formatDueDate(to) || "…"}` : "всё время";
-  drawText(page, font, toPdfText, `Период: ${period}`, 54, cursor.y, 10);
   cursor.y -= 32;
 
   drawText(page, font, toPdfText, "Итоги", 54, cursor.y, 13, rgb(0.02, 0.3, 0.55));
@@ -176,30 +171,6 @@ async function buildSummaryPdf({ summary, generatedBy }) {
   cursor.y -= 30;
 
   page = drawMetricSection({ pdfDoc, page, cursor, font, toPdfText, title: "Статусы заявлений", metrics: summary.requestsByStatus });
-  page = drawMetricSection({ pdfDoc, page, cursor, font, toPdfText, title: "Заявления по видам", metrics: summary.requestsByType });
-  page = drawMetricSection({
-    pdfDoc,
-    page,
-    cursor,
-    font,
-    toPdfText,
-    title: "Заявления по месяцам",
-    metrics: Object.fromEntries(summary.requestsByMonth.map(({ month, total }) => [month.split("-").reverse().join("."), total])),
-  });
-  page = drawMetricSection({
-    pdfDoc,
-    page,
-    cursor,
-    font,
-    toPdfText,
-    title: `Рассмотрение директором (срок: ${summary.review.limitWorkingDays} рабочих дня)`,
-    metrics: {
-      "Рассмотрено": summary.review.decided,
-      "В срок": summary.review.decided ? `${summary.review.onTime} (${summary.review.onTimePercent}%)` : "—",
-      "Среднее время, дней": summary.review.averageDays ?? "—",
-      "Просрочено сейчас": summary.review.overdueNow,
-    },
-  });
   page = drawMetricSection({ pdfDoc, page, cursor, font, toPdfText, title: "Пользователи по ролям", metrics: summary.usersByRole });
   page = drawMetricSection({ pdfDoc, page, cursor, font, toPdfText, title: "Пользователи по подразделениям", metrics: summary.usersByDepartment });
   page = drawMetricSection({ pdfDoc, page, cursor, font, toPdfText, title: "Документы по категориям", metrics: summary.documentsByCategory });

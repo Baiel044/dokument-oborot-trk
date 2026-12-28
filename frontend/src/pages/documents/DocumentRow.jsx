@@ -91,12 +91,11 @@ function AssignmentHistory({ assignments, labels }) {
   );
 }
 
-/** One document of the list with its official PDF and tasks; a compact one is the first line alone. */
+/** One document of the list with its official PDF and tasks. */
 export function DocumentRow({
   item,
   index,
   highlighted,
-  compact = false,
   labels,
   pdf,
   users,
@@ -187,7 +186,7 @@ export function DocumentRow({
         </span>
       </div>
 
-      {showPdfPanel && !compact ? (
+      {showPdfPanel ? (
         <div className="document-pdf-panel">
           <div className="document-pdf-panel__meta">
             {item.documentNumber ? <span className="tag tag--blue">{item.documentNumber}</span> : null}
@@ -204,7 +203,7 @@ export function DocumentRow({
         </div>
       ) : null}
 
-      {canManage && !compact ? (
+      {canManage ? (
         <AssignmentForm
           item={item}
           form={assignmentForm}
@@ -215,7 +214,7 @@ export function DocumentRow({
         />
       ) : null}
 
-      {item.assignments?.length && !compact ? <AssignmentHistory assignments={item.assignments} labels={labels} /> : null}
+      {item.assignments?.length ? <AssignmentHistory assignments={item.assignments} labels={labels} /> : null}
     </div>
   );
 }

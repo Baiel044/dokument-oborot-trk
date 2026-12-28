@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Download, FileText, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useToast } from "../../context/ToastContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { PageSkeleton } from "../../components/ui/Skeleton";
@@ -8,18 +7,73 @@ import {
   getLocale,
   translateDocumentCategory,
   translateRequestStatus,
-  translateRequestType,
   translateRole,
 } from "../../utils/localization";
-import { BarChart, MonthChart, ReviewCard } from "./ReportCharts";
-import { REPORT_LABELS } from "./reportLabels";
-import { PERIOD_PRESETS, collegeToday, presetRange } from "./reportPeriod";
 
-function ReportMetric({ title, value, accent, Icon }) {
+const chartColors = ["#7557f6", "#21b66f", "#ff8b2f", "#94a3b8", "#ef4444", "#2f80ed"];
+
+function sumEntries(entries) {
+  return entries.reduce((total, [, value]) => total + Number(value || 0), 0);
+}
+
+function buildDonutGradient(entries) {
+  const total = sumEntries(entries);
+
+  if (!total) {
+    return "conic-gradient(var(--color-border) 0 100%)";
+  }
+
+  let cursor = 0;
+  const segments = entries.map(([, value], index) => {
+    const start = cursor;
+    const size = (Number(value || 0) / total) * 100;
+    cursor += size;
+    return `${chartColors[index % chartColors.length]} ${start}% ${cursor}%`;
+  });
+
+  return `conic-gradient(${segments.join(", ")})`;
+}
+
+function ReportMetric({ title, value, accent }) {
+  const icons = {
+    blue: (
+      <>
+        <path d="M7 3h7l4 4v14H7V3Z" />
+        <path d="M14 3v5h4" />
+        <path d="M10 12h5" />
+        <path d="M10 16h4" />
+      </>
+    ),
+    green: (
+      <>
+        <path d="M12 21a9 9 0 1 0-9-9 9 9 0 0 0 9 9Z" />
+        <path d="m8.5 12.5 2.2 2.2 4.8-5.4" />
+      </>
+    ),
+    orange: (
+      <>
+        <path d="M12 7v5l3 2" />
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <path d="M21 4v5h-5" />
+      </>
+    ),
+    red: (
+      <>
+        <path d="M4 7h16" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M6 7l1 14h10l1-14" />
+        <path d="M9 7V4h6v3" />
+      </>
+    ),
+  };
+
   return (
     <article className={`report-metric report-metric--${accent}`}>
       <span className="report-metric__icon">
-        <Icon size={24} aria-hidden="true" />
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {icons[accent] || icons.blue}
+        </svg>
       </span>
       <span>
         <strong>{value}</strong>
@@ -29,58 +83,157 @@ function ReportMetric({ title, value, accent, Icon }) {
   );
 }
 
-function translateEntries(metrics, translate, language) {
-  return Object.entries(metrics || {}).map(([key, value]) => [translate(key, language) || key, value]);
+function DonutPanel({ title, entries }) {
+  const gradient = buildDonutGradient(entries);
+
+  return (
+    <article className="panel report-chart-card">
+      <div className="panel__header">
+        <h3>{title}</h3>
+      </div>
+      <div className="report-donut-layout">
+        <div className="report-donut" style={{ "--donut-gradient": gradient }} />
+        <div className="report-legend">
+          {entries.map(([label, value], index) => (
+            <div className="report-legend__item" key={label}>
+              <span style={{ "--legend-color": chartColors[index % chartColors.length] }} />
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function BarPanel({ title, entries }) {
+  const maxValue = Math.max(...entries.map(([, value]) => Number(value || 0)), 1);
+
+  return (
+    <article className="panel report-chart-card report-chart-card--wide">
+      <div className="panel__header">
+        <h3>{title}</h3>
+      </div>
+      <div className="report-bars">
+        {entries.map(([label, value], index) => (
+          <div className="report-bar" key={label}>
+            <span>{label}</span>
+            <div>
+              <i
+                style={{
+                  "--bar-color": chartColors[index % chartColors.length],
+                  width: `${Math.max(8, (Number(value || 0) / maxValue) * 100)}%`,
+                }}
+              />
+            </div>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function formatReportDate(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(getLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatReportDateTime(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(getLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function buildDateRangeLabel(report, language, labels) {
+  const start = formatReportDate(report.period?.start);
+  const end = formatReportDate(report.period?.end);
+  const generatedAt = formatReportDateTime(report.generatedAt || new Date());
+  const period = start && end ? `${start} - ${end}` : labels.today;
+
+  return `${period} · ${labels.generatedAt}: ${generatedAt}`;
 }
 
 export function ReportsPage() {
   const { language, t } = useLanguage();
   const toast = useToast();
-  const labels = REPORT_LABELS[language] || REPORT_LABELS.ky;
-  const [preset, setPreset] = useState("all");
-  const [range, setRange] = useState(presetRange("all"));
   const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const query = new URLSearchParams(Object.entries(range).filter(([, value]) => value)).toString();
-  const search = query ? `?${query}` : "";
+
+  const labels = useMemo(
+    () =>
+      language === "ru"
+        ? {
+            title: "Отчёты",
+            documents: "Всего документов",
+            approved: "Одобрено",
+            pending: "В ожидании",
+            returned: "Возвращено",
+            structure: "Структура заявлений",
+            roles: "Пользователи по ролям",
+            categories: "Документы по категориям",
+            generatedAt: "сформировано",
+            today: "Сегодня",
+            exportCsv: "CSV",
+            exportPdf: "PDF",
+            exportError: "Не удалось скачать отчёт.",
+            noData: "Нет данных для отображения",
+          }
+        : {
+            title: "Отчёттор",
+            documents: "Бардык документ",
+            approved: "Бекитилди",
+            pending: "Күтүүдө",
+            returned: "Кайтарылды",
+            structure: "Арыздардын түзүмү",
+            roles: "Ролдор боюнча колдонуучулар",
+            categories: "Документтер категориясы",
+            generatedAt: "түзүлдү",
+            today: "Бүгүн",
+            exportCsv: "CSV",
+            exportPdf: "PDF",
+            exportError: "Отчётту жүктөө мүмкүн болгон жок.",
+            noData: "Көрсөтүү үчүн маалымат жок",
+          },
+    [language]
+  );
 
   useEffect(() => {
-    // A slow answer for a period chosen earlier must not replace the current one.
-    let current = true;
-    setLoading(true);
-    api
-      .get(`/api/reports/summary${search}`)
-      .then((data) => current && setReport(data))
-      .catch((error) => current && toast.error(error.message))
-      .finally(() => current && setLoading(false));
-    return () => {
-      current = false;
-    };
-  }, [search]);
+    api.get("/api/reports/summary").then(setReport).catch(() => null);
+  }, []);
 
-  function choosePreset(next) {
-    setPreset(next);
-    // "Another period" starts with the dates on the screen.
-    if (next !== "custom") {
-      setRange(presetRange(next));
-    }
-  }
-
-  function changeDate(field, value) {
-    const next = { ...range, [field]: value };
-    if (next.from && next.to && next.from > next.to) {
-      next[field === "from" ? "to" : "from"] = value;
-    }
-    setRange(next);
-  }
-
-  async function downloadReport(extension) {
+  async function downloadReport(path, extension) {
     try {
-      const blob = await api.download(`/api/reports/summary.${extension}${search}`);
+      const blob = await api.download(path);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `eduflow-report-${[range.from, range.to || collegeToday()].filter(Boolean).join("_")}.${extension}`;
+      link.download = `reports-summary-${new Date().toISOString().slice(0, 10)}.${extension}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -90,99 +243,79 @@ export function ReportsPage() {
     }
   }
 
-  const totals = report?.requestTotals;
+  if (!report) {
+    return <PageSkeleton variant="dashboard" label={t("reports.loading")} />;
+  }
+
+  const statusEntries = Object.entries(report.requestsByStatus || {}).map(([status, value]) => [
+    translateRequestStatus(status, language),
+    value,
+  ]);
+  const roleEntries = Object.entries(report.usersByRole || {}).map(([role, value]) => [
+    translateRole(role, language),
+    value,
+  ]);
+  const categoryEntries = Object.entries(report.documentsByCategory || {}).map(([category, value]) => [
+    translateDocumentCategory(category, language),
+    value,
+  ]);
+  const requestTotals = report.requestTotals || {};
+  const pendingTotal = Number(requestTotals.pending ?? sumEntries(statusEntries));
+  const approvedTotal = Number(
+    requestTotals.approved ??
+      Number(report.documentsBySource?.official || 0) + Number(report.documentsBySource?.letterhead || 0)
+  );
+  const returnedTotal = Number(
+    requestTotals.returned ??
+      Number(report.assignmentsByStatus?.returned || 0) + Number(report.assignmentsByStatus?.rejected || 0)
+  );
+  const dateRangeLabel = buildDateRangeLabel(report, language, labels);
 
   return (
     <div className="reports-model">
       <section className="reports-model__header">
-        <div>
-          <h1>{labels.title}</h1>
-          {report ? (
-            <p className="page-subtitle">
-              {labels.generatedAt}:{" "}
-              {new Date(report.generatedAt).toLocaleString(getLocale(), {
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
-          ) : null}
-        </div>
+        <h1>{labels.title}</h1>
         <div className="reports-model__actions">
-          {["csv", "pdf"].map((extension) => (
-            <button className="ghost-button" type="button" key={extension} onClick={() => downloadReport(extension)}>
-              <Download size={16} aria-hidden="true" />
-              {extension.toUpperCase()}
-            </button>
-          ))}
+          <span className="reports-model__date">{dateRangeLabel}</span>
+          <button className="ghost-button" type="button" onClick={() => downloadReport("/api/reports/summary.csv", "csv")}>
+            {labels.exportCsv}
+          </button>
+          <button className="ghost-button" type="button" onClick={() => downloadReport("/api/reports/summary.pdf", "pdf")}>
+            {labels.exportPdf}
+          </button>
         </div>
       </section>
 
-      <section className="reports-model__period" aria-label={labels.period}>
-        <div className="request-groups">
-          {PERIOD_PRESETS.map((key) => (
-            <button type="button" key={key} aria-pressed={preset === key} onClick={() => choosePreset(key)}>
-              {labels.presets[key]}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" ? (
-          <div className="reports-model__dates">
-            {["from", "to"].map((field) => (
-              <label key={field}>
-                {labels[field]}
-                <input type="date" value={range[field]} onChange={(event) => changeDate(field, event.target.value)} />
-              </label>
-            ))}
-          </div>
-        ) : null}
+      <section className="reports-model__metrics">
+        <ReportMetric title={labels.documents} value={report.totalDocuments} accent="blue" />
+        <ReportMetric title={labels.approved} value={approvedTotal} accent="green" />
+        <ReportMetric title={labels.pending} value={pendingTotal} accent="orange" />
+        <ReportMetric title={labels.returned} value={returnedTotal} accent="red" />
       </section>
 
-      {report ? (
-        <div className={`reports-model__body ${loading ? "is-loading" : ""}`} aria-busy={loading}>
-          <section className="reports-model__metrics">
-            <ReportMetric title={labels.requests} value={totals.total} accent="blue" Icon={FileText} />
-            <ReportMetric title={labels.approved} value={totals.approved} accent="green" Icon={CheckCircle2} />
-            <ReportMetric title={labels.pending} value={totals.pending} accent="orange" Icon={Clock} />
-            <ReportMetric title={labels.returned} value={totals.returned} accent="red" Icon={Undo2} />
-          </section>
-          <section className="reports-model__charts">
-            <MonthChart title={labels.byMonth} hint={labels.byMonthHint} months={report.requestsByMonth} labels={labels} />
-            <ReviewCard review={report.review} labels={labels} />
-          </section>
-          <section className="reports-model__charts reports-model__charts--two">
-            <BarChart
-              title={labels.byType}
-              entries={translateEntries(report.requestsByType, translateRequestType, language)}
-              labels={labels}
-            />
-            <BarChart
-              title={labels.byStatus}
-              entries={translateEntries(report.requestsByStatus, translateRequestStatus, language)}
-              labels={labels}
-            />
-            <BarChart
-              title={`${labels.byCategory}: ${report.totalDocuments}`}
-              entries={translateEntries(report.documentsByCategory, translateDocumentCategory, language)}
-              labels={labels}
-            />
-            {report.canViewUserStats ? (
-              <BarChart
-                title={labels.byRole}
-                hint={labels.byRoleHint}
-                entries={translateEntries(report.usersByRole, translateRole, language)}
-                labels={labels}
-              />
-            ) : null}
-          </section>
-        </div>
-      ) : loading ? (
-        <PageSkeleton variant="dashboard" label={t("reports.loading")} />
-      ) : (
-        <p className="muted-text">{labels.noData}</p>
-      )}
+      <section className="reports-model__charts">
+        {statusEntries.length ? (
+          <DonutPanel title={labels.structure} entries={statusEntries} />
+        ) : (
+          <article className="panel report-chart-card">
+            <p className="muted-text">{labels.noData}</p>
+          </article>
+        )}
+        {roleEntries.length ? (
+          <BarPanel title={labels.roles} entries={roleEntries} />
+        ) : (
+          <article className="panel report-chart-card report-chart-card--wide">
+            <p className="muted-text">{labels.noData}</p>
+          </article>
+        )}
+        {categoryEntries.length ? (
+          <DonutPanel title={labels.categories} entries={categoryEntries} />
+        ) : (
+          <article className="panel report-chart-card">
+            <p className="muted-text">{labels.noData}</p>
+          </article>
+        )}
+      </section>
     </div>
   );
 }

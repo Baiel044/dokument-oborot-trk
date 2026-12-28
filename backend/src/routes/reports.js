@@ -2,23 +2,9 @@ const express = require("express");
 const { authenticate, authorize } = require("../middleware/auth");
 const { appendAuditLog, readDb } = require("../data/store");
 const { getDepartmentTitle, getRoleTitle, normalizeRequestStatus } = require("../utils/catalogs");
-const { isDateString } = require("../utils/deadlines");
 const { buildSummaryPdf } = require("../utils/reportPdf");
-const { buildReviewStats, countByMonth, isInPeriod } = require("../utils/reportStats");
 
 const router = express.Router();
-const REPORT_ROLES = ["ADMIN", "DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT"];
-
-/** Reads ?from=&to= ("YYYY-MM-DD", both optional) into req.reportPeriod. */
-function parsePeriod(req, res, next) {
-  const from = String(req.query.from || "");
-  const to = String(req.query.to || "");
-  if ((from && !isDateString(from)) || (to && !isDateString(to)) || (from && to && from > to)) {
-    return res.status(400).json({ message: "Мезгил туура эмес көрсөтүлдү." });
-  }
-  req.reportPeriod = { from, to };
-  next();
-}
 
 function getEffectiveDocumentCategory(document) {
   if (["statements", "orders", "certificates", "incoming", "outgoing", "reports"].includes(document.category)) {
@@ -180,34 +166,18 @@ function buildRequestTotals(visibleRequests) {
   );
 }
 
-function buildSummary(db, user, range) {
+function buildSummary(db, user) {
   const isGlobalScope = ["ADMIN", "DIRECTOR"].includes(user.roleCode);
   const canViewUserStats = ["ADMIN", "DIRECTOR", "HR"].includes(user.roleCode);
-  const visibleRequests = db.requests.filter(
-    (request) => canViewRequest(user, request) && isInPeriod(request.createdAt, range)
-  );
-  const visibleDocuments = db.documents.filter(
-    (document) => canViewDocument(user, document) && isInPeriod(document.createdAt, range)
-  );
-  const visibleAuditLogs = filterAuditLogsForScope(
-    db,
-    user,
-    visibleRequests,
-    visibleDocuments,
-    isGlobalScope
-  ).filter((log) => isInPeriod(log.createdAt, range));
+  const visibleRequests = db.requests.filter((request) => canViewRequest(user, request));
+  const visibleDocuments = db.documents.filter((document) => canViewDocument(user, document));
+  const visibleAuditLogs = filterAuditLogsForScope(db, user, visibleRequests, visibleDocuments, isGlobalScope);
   const usersForStats = canViewUserStats ? db.users : [];
   const generatedAt = new Date().toISOString();
 
   const requestsByStatus = visibleRequests.reduce((acc, item) => {
     const status = normalizeRequestStatus(item.status);
     acc[status] = (acc[status] || 0) + 1;
-    return acc;
-  }, {});
-
-  const requestsByType = visibleRequests.reduce((acc, item) => {
-    const type = item.type || "Окутуучунун кайрылуусу";
-    acc[type] = (acc[type] || 0) + 1;
     return acc;
   }, {});
 
@@ -262,16 +232,12 @@ function buildSummary(db, user, range) {
   return {
     generatedAt,
     period: buildReportPeriod(visibleRequests, visibleDocuments, visibleAuditLogs, generatedAt),
-    range,
     scope: isGlobalScope ? "global" : "role",
     scopeRole: user.roleCode,
     scopeTitle: isGlobalScope ? "Общий отчёт учреждения" : `Отчёт по доступу роли: ${getRoleTitle(user.roleCode)}`,
     canViewUserStats,
     requestTotals: buildRequestTotals(visibleRequests),
     requestsByStatus,
-    requestsByType,
-    requestsByMonth: countByMonth(visibleRequests),
-    review: buildReviewStats(visibleRequests),
     usersByRole,
     usersByDepartment,
     documentsByCategory,
@@ -309,17 +275,12 @@ function buildSummaryCsv(summary) {
   const rows = [["section", "metric", "value"]];
   rows.push(["scope", summary.scope, summary.scopeTitle]);
   rows.push(["meta", "generatedAt", summary.generatedAt]);
-  rows.push(["meta", "rangeFrom", summary.range.from]);
-  rows.push(["meta", "rangeTo", summary.range.to]);
   rows.push(["meta", "periodStart", summary.period?.start || ""]);
   rows.push(["meta", "periodEnd", summary.period?.end || ""]);
   rows.push(["totals", "documents", summary.totalDocuments]);
   rows.push(["totals", "auditLogs", summary.totalAuditLogs]);
   appendMetricRows(rows, "requestTotals", summary.requestTotals);
   appendMetricRows(rows, "requestsByStatus", summary.requestsByStatus);
-  appendMetricRows(rows, "requestsByType", summary.requestsByType);
-  summary.requestsByMonth.forEach(({ month, total }) => rows.push(["requestsByMonth", month, total]));
-  appendMetricRows(rows, "review", summary.review);
   appendMetricRows(rows, "usersByRole", summary.usersByRole);
   appendMetricRows(rows, "usersByDepartment", summary.usersByDepartment);
   appendMetricRows(rows, "documentsByCategory", summary.documentsByCategory);
@@ -328,12 +289,12 @@ function buildSummaryCsv(summary) {
   return `\uFEFF${toCsv(rows)}\r\n`;
 }
 
-router.get("/summary", authenticate, authorize(...REPORT_ROLES), parsePeriod, (req, res) => {
-  res.json(buildSummary(readDb(), req.user, req.reportPeriod));
+router.get("/summary", authenticate, authorize("ADMIN", "DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT"), (req, res) => {
+  res.json(buildSummary(readDb(), req.user));
 });
 
-router.get("/summary.csv", authenticate, authorize(...REPORT_ROLES), parsePeriod, (req, res) => {
-  const csv = buildSummaryCsv(buildSummary(readDb(), req.user, req.reportPeriod));
+router.get("/summary.csv", authenticate, authorize("ADMIN", "DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT"), (req, res) => {
+  const csv = buildSummaryCsv(buildSummary(readDb(), req.user));
   const fileName = `reports-summary-${new Date().toISOString().slice(0, 10)}.csv`;
 
   appendAuditLog({
@@ -349,10 +310,10 @@ router.get("/summary.csv", authenticate, authorize(...REPORT_ROLES), parsePeriod
   res.send(csv);
 });
 
-router.get("/summary.pdf", authenticate, authorize(...REPORT_ROLES), parsePeriod, async (req, res) => {
+router.get("/summary.pdf", authenticate, authorize("ADMIN", "DIRECTOR", "ACADEMIC_OFFICE", "HR", "ACCOUNTANT"), async (req, res) => {
   try {
     const pdf = await buildSummaryPdf({
-      summary: buildSummary(readDb(), req.user, req.reportPeriod),
+      summary: buildSummary(readDb(), req.user),
       generatedBy: req.user,
     });
     const fileName = `reports-summary-${new Date().toISOString().slice(0, 10)}.pdf`;
