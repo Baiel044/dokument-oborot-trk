@@ -2,6 +2,7 @@ const express = require("express");
 const { authenticate } = require("../middleware/auth");
 const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
 const { DEPARTMENTS, getDepartmentTitle } = require("../utils/catalogs");
+const { publishMessagesRead } = require("../realtime/notificationsHub");
 const { normalizeMessageInput } = require("../utils/messageValidation");
 
 const router = express.Router();
@@ -258,6 +259,46 @@ router.put("/read-all/inbox", authenticate, (req, res) => {
     action: "Кирген кабарлар окулду деп белгиленди",
     entityType: "message",
     entityId: "read-all-inbox",
+    req,
+    metadata: { updatedCount },
+  });
+  res.json({ updatedCount });
+});
+
+/** Opening a conversation reads all its messages at once, and the "new message" notifications about them. */
+router.put("/read-all/from/:partnerId", authenticate, (req, res) => {
+  const db = readDb();
+  const now = new Date().toISOString();
+  const { partnerId } = req.params;
+  const targetPath = `/messages?partnerId=${encodeURIComponent(partnerId)}`;
+  let updatedCount = 0;
+
+  db.messages.forEach((message) => {
+    if (message.receiverId === req.user.id && message.senderId === partnerId && !message.isRead) {
+      message.isRead = true;
+      message.readAt = now;
+      updatedCount += 1;
+    }
+  });
+
+  if (!updatedCount) {
+    return res.json({ updatedCount });
+  }
+
+  db.notifications.forEach((notification) => {
+    if (notification.userId === req.user.id && notification.targetPath === targetPath && !notification.isRead) {
+      notification.isRead = true;
+      notification.readAt = now;
+    }
+  });
+
+  writeDb(db);
+  publishMessagesRead(partnerId, req.user.id);
+  appendAuditLog({
+    userId: req.user.id,
+    action: "Кирген кабарлар окулду деп белгиленди",
+    entityType: "message",
+    entityId: "read-conversation",
     req,
     metadata: { updatedCount },
   });

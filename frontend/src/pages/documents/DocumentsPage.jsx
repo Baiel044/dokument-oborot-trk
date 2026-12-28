@@ -25,9 +25,11 @@ import {
   getOfficialPdfApiPath,
   getOfficialPdfDownloadName,
   hasOfficialPdf,
+  isAssignmentOpen,
 } from "./documentUtils";
 
 const PAGE_SIZE = 20;
+const RECENT_COUNT = 5;
 
 export function DocumentsPage() {
   const { user } = useAuth();
@@ -489,6 +491,56 @@ export function DocumentsPage() {
       .map((assignment) => ({ ...assignment, document }))
   );
 
+  // Tasks still to be done stand above the folders, finished ones below them.
+  const hasOpenAssignments = !canManageDocuments && incomingAssignments.some(isAssignmentOpen);
+  const incomingPanel = canManageDocuments ? null : (
+    <IncomingAssignments
+      assignments={incomingAssignments}
+      labels={labels}
+      pdf={pdf}
+      onOpenFile={openDocumentFile}
+      onUpdateStatus={updateAssignmentStatus}
+    />
+  );
+  const recentDocuments = [...documents]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .slice(0, RECENT_COUNT);
+
+  function renderRows(items, { firstIndex = 0, compact = false } = {}) {
+    return (
+      <>
+        <div className="documents-table__head">
+          <span>{labels.no}</span>
+          <span>{labels.name}</span>
+          <span>{labels.category}</span>
+          <span>{labels.mark}</span>
+          <span>{labels.date}</span>
+          <span>{labels.action}</span>
+        </div>
+        {items.map((item, index) => (
+          <DocumentRow
+            key={item.id}
+            item={item}
+            index={firstIndex + index}
+            compact={compact}
+            highlighted={targetDocumentId === item.id}
+            labels={labels}
+            pdf={pdf}
+            users={users}
+            canManage={canManageDocuments}
+            canDelete={canDeleteDocument(item)}
+            assignmentForm={getAssignmentForm(item.id)}
+            onAssignmentChange={(field, value) => updateAssignmentForm(item.id, field, value)}
+            onAssign={() => assignDocument(item.id)}
+            onOpen={() => openDocumentDetails(item)}
+            onOpenFile={openDocumentFile}
+            onDelete={() => setDeleteCandidate(item)}
+          />
+        ))}
+      </>
+    );
+  }
+
   return (
     <div className="documents-model">
       <section className="documents-model__header">
@@ -590,6 +642,8 @@ export function DocumentsPage() {
         </form>
       ) : null}
 
+      {hasOpenAssignments ? incomingPanel : null}
+
       <section className="panel documents-model__table-card">
         <div className="documents-status-grid">
           {statusCards.map((card) => (
@@ -636,42 +690,23 @@ export function DocumentsPage() {
         {documentsLoading ? (
           <PageSkeleton variant="table" rows={6} label={t("common.loading")} />
         ) : showFolderGrid ? (
-          <DocumentFolders
-            folders={folders}
-            total={documents.length}
-            onOpen={openDocumentCategory}
-            onShowAll={() => openDocumentCategory(ALL_CATEGORIES)}
-          />
+          <>
+            <DocumentFolders folders={folders} total={documents.length} onOpen={openDocumentCategory} />
+            {recentDocuments.length ? (
+              <div className="documents-recent">
+                <div className="documents-list-heading">
+                  <h2>{labels.recentDocuments}</h2>
+                  <button className="ghost-button" type="button" onClick={() => openDocumentCategory(ALL_CATEGORIES)}>
+                    {labels.allDocuments}
+                  </button>
+                </div>
+                <div className="documents-table">{renderRows(recentDocuments, { compact: true })}</div>
+              </div>
+            ) : null}
+          </>
         ) : filteredDocuments.length ? (
           <div className="documents-table">
-            <div className="documents-table__head">
-              <span>{labels.no}</span>
-              <span>{labels.name}</span>
-              <span>{labels.category}</span>
-              <span>{labels.mark}</span>
-              <span>{labels.date}</span>
-              <span>{labels.action}</span>
-            </div>
-
-            {filteredDocuments.slice(firstIndex, firstIndex + PAGE_SIZE).map((item, index) => (
-              <DocumentRow
-                key={item.id}
-                item={item}
-                index={firstIndex + index}
-                highlighted={targetDocumentId === item.id}
-                labels={labels}
-                pdf={pdf}
-                users={users}
-                canManage={canManageDocuments}
-                canDelete={canDeleteDocument(item)}
-                assignmentForm={getAssignmentForm(item.id)}
-                onAssignmentChange={(field, value) => updateAssignmentForm(item.id, field, value)}
-                onAssign={() => assignDocument(item.id)}
-                onOpen={() => openDocumentDetails(item)}
-                onOpenFile={openDocumentFile}
-                onDelete={() => setDeleteCandidate(item)}
-              />
-            ))}
+            {renderRows(filteredDocuments.slice(firstIndex, firstIndex + PAGE_SIZE), { firstIndex })}
             <Pagination page={currentPage} pageSize={PAGE_SIZE} total={filteredDocuments.length} onChange={setPage} />
           </div>
         ) : (
@@ -681,15 +716,7 @@ export function DocumentsPage() {
         {pdfError ? <p className="form-error">{pdfError}</p> : null}
       </section>
 
-      {!canManageDocuments ? (
-        <IncomingAssignments
-          assignments={incomingAssignments}
-          labels={labels}
-          pdf={pdf}
-          onOpenFile={openDocumentFile}
-          onUpdateStatus={updateAssignmentStatus}
-        />
-      ) : null}
+      {hasOpenAssignments ? null : incomingPanel}
 
       {selectedDocument ? (
         <DocumentDetailsModal

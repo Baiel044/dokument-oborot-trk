@@ -5,7 +5,7 @@ const { readDb, writeDb, createId, appendAuditLog } = require("../data/store");
 const { JWT_SECRET } = require("../utils/config");
 const { normalizeMessageInput } = require("../utils/messageValidation");
 const { isTokenCurrent } = require("../utils/sessions");
-const { onNewNotification } = require("./notificationsHub");
+const { onMessagesRead, onNewNotification } = require("./notificationsHub");
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const clientsByUser = new Map();
@@ -339,6 +339,7 @@ function attachMessagesWebSocket(server) {
         notification,
       });
     });
+    onMessagesRead(({ authorId, readerId }) => sendToUser(authorId, { type: "chat:read", readerId }));
     notificationListenerAttached = true;
   }
 
